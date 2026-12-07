@@ -4,6 +4,30 @@ All notable changes to Bix are written here.
 
 ## [Unreleased]
 
+## [0.4.0]
+
+### Added
+
+- Recording a screen or a window to an MP4 in `Videos/Bix`, with pause,
+  resume, stop and cancel (with a question first). The paused time is not in
+  the video, and an existing file is never replaced.
+- On Windows a window is recorded as the part of the screen it covers. Bix
+  follows it when it moves and keeps the last picture while it is minimised.
+  Anything in front of the window is recorded too.
+- Quality choices: Light, Standard, Smooth and Native. Light makes smaller
+  files: it keeps the size of screens up to 1080p, shrinks only larger ones and
+  compresses more.
+- System sound and microphone, each with a switch, a volume from 0 to 200 %
+  and a level meter, a list of microphones, mute while recording and a warning
+  when the microphone is silent.
+- Each sound is also kept on its own, lined up with the video, for the editor
+  that comes later.
+- Recording is written to disk every second, so a crash does not lose it.
+- The computer stays awake while recording, and Bix leaves its own window out
+  of the picture.
+- `npm run soak` runs a long recording test and writes a report.
+- FFmpeg is shipped with Bix. See `THIRD_PARTY_NOTICES.md`.
+
 ## [0.3.0]
 
 ### Added

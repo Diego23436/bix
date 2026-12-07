@@ -8,7 +8,11 @@ share. Bix is built to record 30 minutes and more without dropping a frame.
 
 ## Status
 
-In development. Version 1.0 is not released yet.
+In development. Version 1.0 is not released yet. Screen and window recording
+with sound works on Windows. A window is recorded as the part of the screen it
+covers, so anything in front of it is recorded too. The "Light" quality makes
+smaller files at the same size on screens up to 1080p. Region, webcam,
+shortcuts and Linux sound are still to come.
 
 ## Platforms
 
@@ -26,7 +30,10 @@ npm run dev
 
 Before a pull request, run `npm run check` (lint, type check and tests). After a
 change of the interface, run `npm run screenshots` and look at the pictures in
-`docs/screenshots/`.
+`docs/screenshots/`. After a change to recording, run the long test with
+`npm run soak -- --minutes 30 --preset standard` on a computer that is not in
+use (add `--screen` for screen mode, or `--capture-only` to measure what the
+computer can capture without recording).
 
 ## Author
 
