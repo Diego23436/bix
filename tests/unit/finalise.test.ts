@@ -249,6 +249,49 @@ describe('finalise', { timeout: 30_000 }, () => {
     expect(manifest.streams.mic?.offsetMs).toBeLessThanOrEqual(-920)
   })
 
+  it.each([
+    ['while recording', startSoundEncoder],
+    ['at the end', undefined],
+  ])('keeps a hole in the sound when converting %s', async (_when, encodeSound) => {
+    const session = await createSession({
+      root: join(folder, 'sessions'),
+      id: 'hole',
+      streams: ['video', 'system'],
+      preset: 'light',
+      ...(encodeSound ? { encodeSound } : {}),
+    })
+    // Half a second of sound is missing at 1 s, and a tone begins at 2.5 s.
+    const source = join(folder, 'source.mkv')
+    await runFfmpeg([
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc=size=160x90:rate=30:duration=4',
+      '-f',
+      'lavfi',
+      '-i',
+      "aevalsrc='if(gte(t,2.5),0.8*sin(2*PI*440*t),0)':s=48000:d=4",
+      '-af',
+      "aselect='not(between(t,1,1.5))'",
+      '-c:v',
+      'libx264',
+      '-g',
+      '30',
+      '-c:a',
+      'libopus',
+      source,
+    ])
+    expect(await firstSound(source)).toBeCloseTo(2.5, 1)
+    await session.write('video', 0, readFileSync(source))
+    await session.write('system', 0, readFileSync(source))
+    await session.setStarted('video/webm;codecs=h264,opus', 0)
+    await session.close('finalising')
+
+    const result = await finalise({ session, outputFolder: join(folder, 'out'), now })
+
+    expect(await firstSound(result.path)).toBeCloseTo(2.5, 1)
+  })
+
   it('keeps everything when the next key frame is far away', async () => {
     const source = join(folder, 'sparse.mkv')
     await runFfmpeg([
