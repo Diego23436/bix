@@ -89,15 +89,25 @@ export function createEngine(bridge: RecorderBridge) {
     async start(config: RecordingConfig) {
       const preset = PRESETS[config.preset]
       const { system, mic } = config.audio
-      const display = await navigator.mediaDevices.getDisplayMedia({
-        video: {
-          width: { max: preset.maxWidth },
-          height: { max: preset.maxHeight },
-          frameRate: { ideal: preset.fps, max: preset.fps },
-        },
-        audio: system.enabled ? SYSTEM_SOUND : false,
-      })
+      const noSystemSound = "Bix can't hear your system sound."
+      const display = await navigator.mediaDevices
+        .getDisplayMedia({
+          video: {
+            width: { max: preset.maxWidth },
+            height: { max: preset.maxHeight },
+            frameRate: { ideal: preset.fps, max: preset.fps },
+          },
+          audio: system.enabled ? SYSTEM_SOUND : false,
+        })
+        .catch((error: unknown) => {
+          // Chromium says "Could not start audio source" for this case.
+          throw system.enabled && String(error).includes('audio') ? new Error(noSystemSound) : error
+        })
       captured.push(...display.getTracks())
+
+      if (system.enabled && display.getAudioTracks().length === 0) {
+        throw new Error(noSystemSound)
+      }
       const video = firstTrack(display.getVideoTracks())
       video.onended = () => {
         fail('The screen or window you were recording is gone.')

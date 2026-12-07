@@ -10,12 +10,14 @@ type ToastProps = {
   title: string
   /** A file name. Its end stays visible when it is too long. */
   name?: string
+  /** A second line, for example the length and size. */
+  detail?: string
   actions?: ReactNode
   onDismiss: () => void
 }
 
 /** Leaves after 8 seconds. The countdown stops while the pointer or focus is on it. */
-export function Toast({ title, name, actions, onDismiss }: ToastProps): React.JSX.Element {
+export function Toast({ title, name, detail, actions, onDismiss }: ToastProps): React.JSX.Element {
   const [paused, setPaused] = useState(false)
   const remaining = useRef(LIFETIME)
 
@@ -58,6 +60,7 @@ export function Toast({ title, name, actions, onDismiss }: ToastProps): React.JS
               <span className="shrink-0 whitespace-pre">{name.slice(-10)}</span>
             </p>
           )}
+          {detail && <p className="m-0 text-caption text-muted tabular-nums">{detail}</p>}
         </div>
         <button
           type="button"

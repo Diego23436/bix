@@ -10,6 +10,11 @@ import { useRecordSetup } from '../../src/renderer/home/record/setup-store'
 import type { CaptureSource, SourceKind } from '../../src/shared/ipc'
 import { installFakeBridge } from './bridge'
 
+vi.mock('../../src/renderer/audio/preview', () => ({
+  watchLevel: () => new Promise(() => undefined),
+}))
+vi.mock('../../src/renderer/audio/devices', () => ({ watchMicrophones: () => () => undefined }))
+
 const display = (id: string, name: string, primary = false): CaptureSource => ({
   id,
   kind: 'screen',
@@ -120,20 +125,5 @@ describe('source picker', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
 
     expect(await screen.findByRole('radio', { name: 'Display 1' })).toBeTruthy()
-  })
-})
-
-describe('controls that come later', () => {
-  it('are shown but cannot be used', () => {
-    render(<RecordPage />)
-
-    for (const name of ['System sound', 'Microphone', 'Camera', 'Hide Bix while recording']) {
-      expect(screen.getByRole('switch', { name }).hasAttribute('disabled')).toBe(true)
-    }
-
-    expect(screen.getByRole('button', { name: 'Start recording' }).hasAttribute('disabled')).toBe(
-      true,
-    )
-    expect(screen.getByRole('radio', { name: 'Region' }).hasAttribute('disabled')).toBe(true)
   })
 })
