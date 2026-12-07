@@ -43,6 +43,9 @@ export type PresetName = keyof typeof PRESETS
 
 export const PRESET_NAMES = ['light', 'standard', 'smooth', 'native'] as const
 
+/** The video can only be cut at a key frame, so there is one every second. */
+export const KEY_FRAME_MS = 1000
+
 export const OPUS_BITS_PER_SECOND = 128_000
 
 /** The files of one recording: the video with mixed sound, and each sound alone. */

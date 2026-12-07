@@ -27,6 +27,8 @@ export type Manifest = {
   preset: PresetName
   mimeType: string
   elapsedMs: number
+  /** When the video encoder was ready, counted from the start of the files. */
+  readyMs: number
   streams: Partial<
     Record<StreamName, { file: string; chunks: number; bytes: number; offsetMs: number }>
   >
@@ -36,7 +38,7 @@ export type Session = {
   id: string
   folder: string
   write: (stream: StreamName, sequence: number, data: Uint8Array) => Promise<void>
-  setStarted: (mimeType: string, offsets: Partial<Record<StreamName, number>>) => Promise<void>
+  setStarted: (mimeType: string, readyMs: number) => Promise<void>
   setElapsed: (milliseconds: number) => void
   manifest: () => Manifest
   /** Closes the files and writes the last manifest. */
@@ -61,9 +63,9 @@ export async function createSession({ root, id, streams, preset }: Options): Pro
       createChunkWriter(openForAppend(join(folder, STREAM_FILES[stream]))),
     ]),
   )
-  const offsets: Partial<Record<StreamName, number>> = {}
   let status: ManifestStatus = 'recording'
   let mimeType = ''
+  let readyMs = 0
   let elapsedMs = 0
   const startedAt = new Date().toISOString()
 
@@ -75,10 +77,11 @@ export async function createSession({ root, id, streams, preset }: Options): Pro
     preset,
     mimeType,
     elapsedMs: Math.round(elapsedMs),
+    readyMs: Math.round(readyMs),
     streams: Object.fromEntries(
       [...writers].map(([stream, writer]) => [
         stream,
-        { file: STREAM_FILES[stream], ...writer.stats(), offsetMs: offsets[stream] ?? 0 },
+        { file: STREAM_FILES[stream], ...writer.stats(), offsetMs: 0 },
       ]),
     ),
   })
@@ -119,9 +122,9 @@ export async function createSession({ root, id, streams, preset }: Options): Pro
         ? writer.write(sequence, data)
         : Promise.reject(new Error(`This recording has no ${stream} stream`))
     },
-    setStarted(type, startOffsets) {
+    setStarted(type, ready) {
       mimeType = type
-      Object.assign(offsets, startOffsets)
+      readyMs = ready
 
       return save()
     },

@@ -122,15 +122,15 @@ describe('session', () => {
     await session.close('finalising')
   })
 
-  it('keeps the encoder and the start offsets of the sounds', async () => {
+  it('keeps the encoder and when it was ready', async () => {
     const session = await start(['video', 'system'])
 
-    await session.setStarted('video/webm;codecs=h264,opus', { video: 0, system: -12.5 })
+    await session.setStarted('video/webm;codecs=h264,opus', 620.4)
     await session.close('finalising')
 
     expect(read(join(folder, 'abc', 'manifest.json'))).toMatchObject({
       mimeType: 'video/webm;codecs=h264,opus',
-      streams: { system: { offsetMs: -12.5 } },
+      readyMs: 620,
     })
   })
 

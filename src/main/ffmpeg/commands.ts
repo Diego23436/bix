@@ -7,9 +7,14 @@ type FinaliseOptions = {
   output: string
   mode: 'remux' | 'transcode'
   aacKbps: number
+  /** Where the video begins in the input. Must be a key frame. */
+  trimMs?: number
 }
 
-export function finaliseArgs({ input, output, mode, aacKbps }: FinaliseOptions): string[] {
+export function finaliseArgs(options: FinaliseOptions): string[] {
+  const { input, output, mode, aacKbps, trimMs = 0 } = options
+  // After `-i`, so picture and sound are cut at exactly the same time.
+  const cut = trimMs > 0 ? ['-ss', (trimMs / 1000).toFixed(3)] : []
   const video =
     mode === 'remux'
       ? ['-c:v', 'copy']
@@ -33,6 +38,7 @@ export function finaliseArgs({ input, output, mode, aacKbps }: FinaliseOptions):
     '+genpts',
     '-i',
     input,
+    ...cut,
     '-map',
     '0:v:0',
     '-map',

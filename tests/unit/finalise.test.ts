@@ -14,6 +14,7 @@ import { probe, runFfmpeg } from '../../src/main/ffmpeg/run'
 import { finalise } from '../../src/main/recording/finalise'
 import { recordingFileName, reserveFile } from '../../src/main/recording/names'
 import { createSession } from '../../src/main/recording/session'
+import type { Manifest } from '../../src/main/recording/session'
 
 let folder: string
 
@@ -62,24 +63,42 @@ describe('finaliseArgs (SRS 15.1)', () => {
     expect(args).toContain('-pix_fmt yuv420p')
   })
 
+  it('starts the video at the cut point', () => {
+    const args = finaliseArgs({ ...options, mode: 'remux', trimMs: 1033 }).join(' ')
+
+    expect(args).toContain('-i in.webm -ss 1.033')
+    // This option would move the sound by the AAC lead-in.
+    expect(args).not.toContain('-avoid_negative_ts')
+    expect(finaliseArgs({ ...options, mode: 'remux' })).not.toContain('-ss')
+  })
+
   it('never overwrites', () => {
     expect(finaliseArgs({ ...options, mode: 'remux' })).toContain('-n')
   })
 })
 
-/** A two second video with a tone, in the codecs the recorder produces. */
-async function makeRecording(path: string, videoCodec: string, size = '160x90'): Promise<void> {
+/** A video with a tone and a key frame every second, like the recorder's. */
+async function makeRecording(
+  path: string,
+  videoCodec: string,
+  seconds: number,
+  soundAfter = 0,
+): Promise<void> {
   await runFfmpeg([
     '-f',
     'lavfi',
     '-i',
-    `testsrc=size=${size}:rate=30:duration=2`,
+    `testsrc=size=160x90:rate=30:duration=${seconds}`,
+    '-itsoffset',
+    String(soundAfter),
     '-f',
     'lavfi',
     '-i',
-    'sine=frequency=440:duration=2',
+    `sine=frequency=440:duration=${seconds}`,
     '-c:v',
     videoCodec,
+    '-g',
+    '30',
     '-c:a',
     'libopus',
     '-f',
@@ -88,7 +107,11 @@ async function makeRecording(path: string, videoCodec: string, size = '160x90'):
   ])
 }
 
-async function recordedSession(videoCodec: string, mimeType: string) {
+async function recordedSession(
+  videoCodec: string,
+  mimeType: string,
+  { readyMs = 0, seconds = 2, soundAfter = 0 } = {},
+) {
   const session = await createSession({
     root: join(folder, 'sessions'),
     id: 'one',
@@ -96,10 +119,10 @@ async function recordedSession(videoCodec: string, mimeType: string) {
     preset: 'light',
   })
   const source = join(folder, 'source.mkv')
-  await makeRecording(source, videoCodec)
+  await makeRecording(source, videoCodec, seconds, soundAfter)
   await session.write('video', 0, readFileSync(source))
   await session.write('mic', 0, readFileSync(source))
-  await session.setStarted(mimeType, { mic: 4 })
+  await session.setStarted(mimeType, readyMs)
   session.setElapsed(2000)
   await session.close('finalising')
 
@@ -137,9 +160,60 @@ describe('finalise', () => {
     expect(JSON.parse(readFileSync(join(sources, 'manifest.json'), 'utf8'))).toMatchObject({
       status: 'saved',
       video: 'Bix Recording 2026-12-07 at 09.05.03.mp4',
-      streams: { mic: { offsetMs: 4 } },
+      trimMs: 0,
     })
     expect(existsSync(session.folder)).toBe(false)
+  })
+
+  it.each([
+    ['copied', 'libx264', 'video/webm;codecs=h264,opus'],
+    ['converted', 'libvpx', 'video/webm;codecs=vp8,opus'],
+  ])(
+    'cuts off the time the encoder needed to wake up (%s video)',
+    async (_name, codec, mimeType) => {
+      const session = await recordedSession(codec, mimeType, { readyMs: 700, seconds: 3 })
+      const outputFolder = join(folder, 'out')
+
+      const result = await finalise({ session, outputFolder, now })
+
+      // The first key frame after 0.7 s is at 1 s.
+      expect(result.durationMs).toBeGreaterThan(1900)
+      expect(result.durationMs).toBeLessThan(2200)
+      expect(
+        JSON.parse(readFileSync(join(outputFolder, '.bix', 'one', 'manifest.json'), 'utf8')),
+      ).toMatchObject({
+        trimMs: 1000,
+        streams: { video: { offsetMs: 0 } },
+      })
+    },
+  )
+
+  it('notes where the sound files belong when the sound starts late', async () => {
+    const session = await recordedSession('libx264', 'video/webm;codecs=h264,opus', {
+      readyMs: 700,
+      seconds: 3,
+      soundAfter: 0.07,
+    })
+    const outputFolder = join(folder, 'out')
+
+    await finalise({ session, outputFolder, now })
+
+    const manifest = JSON.parse(
+      readFileSync(join(outputFolder, '.bix', 'one', 'manifest.json'), 'utf8'),
+    ) as Manifest
+    // 70 ms after the start of the files, which are 1000 ms longer than the video.
+    expect(manifest.streams.mic?.offsetMs).toBeGreaterThanOrEqual(-940)
+    expect(manifest.streams.mic?.offsetMs).toBeLessThanOrEqual(-920)
+  })
+
+  it('keeps everything when there is no key frame to cut at', async () => {
+    const session = await recordedSession('libx264', 'video/webm;codecs=h264,opus', {
+      readyMs: 60_000,
+    })
+
+    const result = await finalise({ session, outputFolder: join(folder, 'out'), now })
+
+    expect(result.durationMs).toBeGreaterThan(1800)
   })
 
   it('keeps the recording when FFmpeg cannot read it', async () => {
