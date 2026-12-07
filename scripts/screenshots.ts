@@ -1,0 +1,143 @@
+/**
+ * `npm run screenshots`: builds Bix with the gallery, opens it with made-up
+ * sources and saves one picture per screen, theme and size.
+ *
+ * Optional arguments: an output folder, then sizes such as 880x600.
+ */
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+
+import { _electron } from 'playwright'
+import type { Page } from 'playwright'
+
+import { upperCaseDriveLetter } from './drive-letter.ts'
+
+const root = upperCaseDriveLetter(process.cwd())
+const [folderArgument = 'docs/screenshots', ...sizeArguments] = process.argv.slice(2)
+const folder = resolve(root, folderArgument)
+const sizes = (sizeArguments.length > 0 ? sizeArguments : ['1280x800', '1920x1080']).map((size) => {
+  const [width = 0, height = 0] = size.split('x').map(Number)
+
+  return { width, height }
+})
+const MAX_BYTES = 400 * 1024
+
+function build(): void {
+  const result = spawnSync(
+    process.execPath,
+    [join(root, 'node_modules/electron-vite/bin/electron-vite.js'), 'build'],
+    { cwd: root, stdio: 'inherit', env: { ...process.env, BIX_GALLERY: '1' } },
+  )
+
+  if (result.status !== 0) {
+    throw new Error('The build failed')
+  }
+}
+
+/** Shows the hover, press and focus looks asked for with `data-force`. */
+async function forceStates(page: Page): Promise<void> {
+  const session = await page.context().newCDPSession(page)
+
+  await session.send('DOM.enable')
+  await session.send('CSS.enable')
+  const { root: document } = await session.send('DOM.getDocument', { depth: -1 })
+
+  for (const state of ['hover', 'active', 'focus-visible']) {
+    const { nodeIds } = await session.send('DOM.querySelectorAll', {
+      nodeId: document.nodeId,
+      selector: `[data-force="${state}"] > *`,
+    })
+
+    for (const nodeId of nodeIds) {
+      await session.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: [state] })
+    }
+  }
+}
+
+async function save(page: Page, name: string): Promise<void> {
+  // Let fonts load and entry animations end.
+  await page.evaluate('document.fonts.ready')
+  await page.waitForTimeout(500)
+
+  const path = join(folder, `${name}.png`)
+
+  await page.screenshot({ path })
+
+  if (statSync(path).size > MAX_BYTES) {
+    throw new Error(`${name}.png is larger than 400 KB`)
+  }
+
+  console.log(`saved ${name}.png`)
+}
+
+build()
+mkdirSync(folder, { recursive: true })
+
+const profile = mkdtempSync(join(tmpdir(), 'bix-screenshots-'))
+const app = await _electron.launch({
+  args: [root, `--user-data-dir=${profile}`, '--force-device-scale-factor=1'],
+  env: { ...(process.env as Record<string, string>), BIX_DEMO: '1' },
+})
+const problems: string[] = []
+
+try {
+  const page = await app.firstWindow()
+
+  // Playwright forces a light colour scheme; the app must decide it itself.
+  await page.emulateMedia({ colorScheme: null })
+
+  page.on('console', (message) => {
+    if (message.type() === 'error') {
+      problems.push(message.text())
+    }
+  })
+  page.on('pageerror', (error) => problems.push(error.message))
+
+  const homeUrl = page.url()
+  const galleryUrl = homeUrl.replace('/home/index.html', '/gallery/index.html')
+
+  for (const theme of ['dark', 'light']) {
+    for (const size of sizes) {
+      const suffix = `${theme}-${size.width}x${size.height}`
+
+      await page.setViewportSize(size)
+      await page.goto(homeUrl)
+      await page.evaluate(`window.bix.theme.set('${theme}')`)
+      await page.reload()
+      await page.getByRole('radio', { name: 'Display 1' }).waitFor()
+      await save(page, `record-${suffix}`)
+
+      await page.getByRole('radio', { name: 'Window', exact: true }).click()
+      await page.getByRole('radio', { name: 'Terminal' }).click()
+      await page.mouse.move(0, 0)
+      await page.evaluate('document.activeElement.blur()')
+      await save(page, `record-window-${suffix}`)
+
+      for (const part of ['controls', 'feedback', 'overlays']) {
+        await page.goto(`${galleryUrl}#${part}`)
+        // A change of "#" alone does not load the page again.
+        await page.reload()
+        await page.getByRole('heading').first().waitFor()
+
+        if (part === 'overlays') {
+          await page.getByRole('button', { name: /^Microphone/ }).click()
+          await page.getByRole('menu').waitFor()
+        }
+
+        await forceStates(page)
+        await save(page, `gallery-${part}-${suffix}`)
+      }
+    }
+  }
+} finally {
+  await app.close()
+  rmSync(profile, { recursive: true, force: true })
+}
+
+// Anything the security policy refuses shows up here too.
+if (problems.length > 0) {
+  console.error(`The pages reported errors:\n${[...new Set(problems)].join('\n')}`)
+  process.exit(1)
+}
