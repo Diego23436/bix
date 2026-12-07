@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Bix test pattern</title>
+    <style>
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #111;
+      }
+      canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas width="1280" height="720"></canvas>
+    <script>
+      // A moving clock and a frame counter. Every few seconds the picture
+      // flashes white at the moment a 1 kHz beep is heard.
+      const period = Number(new URLSearchParams(location.search).get('period'))
+      const canvas = document.querySelector('canvas')
+      const paint = canvas.getContext('2d')
+      const audio = new AudioContext()
+      const first = audio.currentTime + 1
+      let next = 0
+      let frame = 0
+
+      function scheduleBeeps() {
+        while (first + next * period < audio.currentTime + 30) {
+          const tone = audio.createOscillator()
+          const volume = audio.createGain()
+          tone.frequency.value = 1000
+          volume.gain.value = 0.8
+          tone.connect(volume).connect(audio.destination)
+          tone.start(first + next * period)
+          tone.stop(first + next * period + 0.1)
+          next += 1
+        }
+      }
+
+      function draw() {
+        // What is leaving the speakers now, not what is being prepared.
+        const since = audio.getOutputTimestamp().contextTime - first
+        const flash = since >= 0 && since % period < 0.1
+
+        frame += 1
+        paint.fillStyle = flash ? '#fff' : '#111'
+        paint.fillRect(0, 0, 1280, 720)
+
+        if (!flash) {
+          for (let bar = 0; bar < 8; bar += 1) {
+            paint.fillStyle = `hsl(${bar * 45} 60% 40%)`
+            paint.fillRect((frame * (bar + 2)) % 1280, 80 + bar * 60, 160, 40)
+          }
+
+          paint.fillStyle = '#ddd'
+          paint.font = '64px monospace'
+          paint.fillText(new Date().toISOString().slice(11, 23), 80, 640)
+          paint.fillText(String(frame), 800, 640)
+        }
+
+        requestAnimationFrame(draw)
+      }
+
+      scheduleBeeps()
+      setInterval(scheduleBeeps, 10000)
+      draw()
+    </script>
+  </body>
+</html>
