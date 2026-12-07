@@ -1,15 +1,23 @@
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 import { app, BrowserWindow } from 'electron'
 
+import { registerIpcHandlers } from './ipc/register'
+import { rendererRoot } from './renderer-entry'
+import { lockDownApp } from './security/lockdown'
+import { isAppPage } from './security/rules'
 import { createHomeWindow } from './windows/home'
 
 const preloadPath = join(__dirname, '../preload/index.js')
 
+// A packaged app must never load its pages from an address in the environment.
+const devServerUrl = app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL']
+
 let homeWindow: BrowserWindow | null = null
 
 function openHomeWindow(): void {
-  homeWindow = createHomeWindow(preloadPath)
+  homeWindow = createHomeWindow(preloadPath, devServerUrl)
 
   homeWindow.on('closed', () => {
     homeWindow = null
@@ -40,6 +48,10 @@ if (!isFirstInstance) {
 
   app.whenReady().then(
     () => {
+      const rendererRootUrl = pathToFileURL(rendererRoot()).href
+
+      lockDownApp(devServerUrl)
+      registerIpcHandlers((url) => isAppPage(url, rendererRootUrl, devServerUrl))
       openHomeWindow()
     },
     (error: unknown) => {

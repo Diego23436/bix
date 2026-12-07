@@ -1,8 +1,16 @@
 /**
- * Preload script for the Home window.
- *
- * It exposes nothing yet. The typed bridge, built from the IPC contract in
- * `src/shared/ipc.ts` with Zod validation, is added in T04.
+ * The bridge between a page and the main process. It only forwards typed
+ * calls; the main process checks every message. Keep this file tiny.
  */
+import { contextBridge, ipcRenderer } from 'electron'
 
-export {}
+import type { BixBridge } from '../shared/bridge'
+import { IPC_CHANNELS } from '../shared/ipc-channels'
+
+const bridge: BixBridge = {
+  app: {
+    getVersion: () => ipcRenderer.invoke(IPC_CHANNELS.appVersion) as Promise<string>,
+  },
+}
+
+contextBridge.exposeInMainWorld('bix', bridge)
