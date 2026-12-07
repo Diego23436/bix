@@ -15,6 +15,7 @@ import {
 import type { BrowserWindow, Streams, WebFrameMain } from 'electron'
 
 import type { RecordingConfig, RecordingState } from '../../shared/ipc'
+import { startSoundEncoder } from '../ffmpeg/run'
 import { createRecorderWindow } from '../windows/recorder'
 import type { RecorderWindow } from '../windows/recorder'
 import { createRecordingController } from './controller'
@@ -51,6 +52,7 @@ export function createRecordingService(options: Options) {
         id: randomUUID(),
         streams,
         preset,
+        encodeSound: startSoundEncoder,
       }),
     finalise: (session, onProgress) =>
       finalise({

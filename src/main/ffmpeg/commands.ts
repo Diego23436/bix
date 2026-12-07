@@ -9,10 +9,16 @@ type FinaliseOptions = {
   aacKbps: number
   /** Where the video begins in the input. Must be a key frame. */
   trimMs?: number
+  /** Sound already converted while recording. It only has to be copied. */
+  sound?: { path: string; startMs: number } | null
 }
 
+/** Silence that the AAC encoder puts in front: 1024 samples at 48 kHz. */
+const AAC_LEAD_IN_SECONDS = 1024 / 48_000
+
 export function finaliseArgs(options: FinaliseOptions): string[] {
-  const { input, output, mode, aacKbps, trimMs = 0 } = options
+  const { input, output, mode, aacKbps, trimMs = 0, sound = null } = options
+  const audio = sound === null ? ['-c:a', 'aac', '-b:a', `${aacKbps}k`] : ['-c:a', 'copy']
   // After `-i`, so picture and sound are cut at exactly the same time.
   const cut = trimMs > 0 ? ['-ss', (trimMs / 1000).toFixed(3)] : []
   const video =
@@ -38,18 +44,41 @@ export function finaliseArgs(options: FinaliseOptions): string[] {
     '+genpts',
     '-i',
     input,
+    ...(sound === null ? [] : soundInput(sound)),
     ...cut,
     '-map',
     '0:v:0',
     '-map',
-    '0:a:0?',
+    sound === null ? '0:a:0?' : '1:a:0',
     ...video,
+    ...audio,
+    '-movflags',
+    '+faststart',
+    output,
+  ]
+}
+
+function soundInput({ path, startMs }: { path: string; startMs: number }): string[] {
+  return ['-itsoffset', (startMs / 1000 - AAC_LEAD_IN_SECONDS).toFixed(3), '-i', path]
+}
+
+/**
+ * Converts the sound to AAC while the recording runs, so that stopping does not
+ * have to wait for it.
+ */
+export function soundArgs(output: string, aacKbps: number): string[] {
+  return [
+    '-n',
+    '-i',
+    'pipe:0',
+    '-map',
+    '0:a:0',
     '-c:a',
     'aac',
     '-b:a',
     `${aacKbps}k`,
-    '-movflags',
-    '+faststart',
+    '-f',
+    'matroska',
     output,
   ]
 }

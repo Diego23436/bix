@@ -32,6 +32,7 @@ function setup() {
     manifest: vi.fn(
       () => ({ streams: { video: { bytes: videoBytes } } }) as ReturnType<Session['manifest']>,
     ),
+    sound: () => null,
     close: vi.fn(() => Promise.resolve()),
     discard: vi.fn(() => Promise.resolve()),
   } satisfies Session

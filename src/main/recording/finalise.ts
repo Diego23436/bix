@@ -42,10 +42,13 @@ export async function finalise({
     // The picture stands still while the encoder wakes up: cut that part off.
     const { trimMs, soundMs } = await findStart(input, manifest.readyMs)
 
+    const soundFile = session.sound()
+
     await runFfmpeg(
       finaliseArgs({
         input,
         trimMs,
+        sound: soundFile === null ? null : { path: soundFile, startMs: soundMs },
         output: building,
         mode: finaliseModeOf(manifest.mimeType),
         aacKbps: PRESETS[manifest.preset].aacKbps,

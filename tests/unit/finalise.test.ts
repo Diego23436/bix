@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { finaliseArgs } from '../../src/main/ffmpeg/commands'
-import { probe, runFfmpeg } from '../../src/main/ffmpeg/run'
+import { probe, runFfmpeg, startSoundEncoder } from '../../src/main/ffmpeg/run'
 import { finalise } from '../../src/main/recording/finalise'
 import { recordingFileName, reserveFile } from '../../src/main/recording/names'
 import { createSession } from '../../src/main/recording/session'
@@ -72,6 +72,20 @@ describe('finaliseArgs (SRS 15.1)', () => {
     expect(finaliseArgs({ ...options, mode: 'remux' })).not.toContain('-ss')
   })
 
+  it('copies sound that was already converted while recording', () => {
+    const args = finaliseArgs({
+      ...options,
+      mode: 'remux',
+      sound: { path: 'audio.mka', startMs: 70 },
+    }).join(' ')
+
+    // 70 ms, less the 21 ms of silence that AAC puts in front.
+    expect(args).toContain('-i in.webm -itsoffset 0.049 -i audio.mka')
+    expect(args).toContain('-map 0:v:0 -map 1:a:0')
+    expect(args).toContain('-c:a copy')
+    expect(args).not.toContain('-b:a')
+  })
+
   it('never overwrites', () => {
     expect(finaliseArgs({ ...options, mode: 'remux' })).toContain('-n')
   })
@@ -105,6 +119,34 @@ async function makeRecording(
     videoCodec === 'libvpx' ? 'webm' : 'matroska',
     path,
   ])
+}
+
+/** Seconds of silence at the start of the sound. */
+async function firstSound(file: string): Promise<number> {
+  const raw = join(folder, `${Math.random().toString(36).slice(2)}.raw`)
+  await runFfmpeg([
+    '-i',
+    file,
+    '-vn',
+    '-af',
+    'aresample=async=1:first_pts=0',
+    '-ac',
+    '1',
+    '-ar',
+    '8000',
+    '-f',
+    's16le',
+    raw,
+  ])
+  const bytes = readFileSync(raw)
+
+  for (let index = 0; index + 1 < bytes.length; index += 2) {
+    if (Math.abs(bytes.readInt16LE(index)) > 800) {
+      return index / 2 / 8000
+    }
+  }
+
+  return Infinity
 }
 
 async function recordedSession(
@@ -214,6 +256,59 @@ describe('finalise', () => {
     const result = await finalise({ session, outputFolder: join(folder, 'out'), now })
 
     expect(result.durationMs).toBeGreaterThan(1800)
+  })
+
+  it('uses the sound converted while recording, still in step with the picture', async () => {
+    const session = await createSession({
+      root: join(folder, 'sessions'),
+      id: 'live',
+      streams: ['video', 'system'],
+      preset: 'light',
+      encodeSound: startSoundEncoder,
+    })
+    const source = join(folder, 'source.mkv')
+    await makeRecording(source, 'libx264', 3, 0.5)
+    const bytes = readFileSync(source)
+    // In pieces, as the recorder sends them.
+    for (let part = 0; part * 20_000 < bytes.length; part += 1) {
+      await session.write('video', part, bytes.subarray(part * 20_000, (part + 1) * 20_000))
+    }
+    await session.write('system', 0, bytes)
+    await session.setStarted('video/webm;codecs=h264,opus', 0)
+    session.setElapsed(3000)
+    await session.close('finalising')
+
+    expect(session.sound()).toBe(join(session.folder, 'audio.mka'))
+    const result = await finalise({ session, outputFolder: join(folder, 'out'), now })
+
+    expect(await probe(result.path)).toMatchObject({ videoCodec: 'h264', audioCodec: 'aac' })
+    // The tone began half a second after the picture, and still does.
+    expect(await firstSound(result.path)).toBeGreaterThan(0.48)
+    expect(await firstSound(result.path)).toBeLessThan(0.52)
+  })
+
+  it('converts the sound at the end when converting while recording failed', async () => {
+    const session = await createSession({
+      root: join(folder, 'sessions'),
+      id: 'fallback',
+      streams: ['video', 'mic'],
+      preset: 'light',
+      encodeSound: () => ({
+        write: () => undefined,
+        finish: () => Promise.resolve(false),
+        stop: () => undefined,
+      }),
+    })
+    const source = join(folder, 'source.mkv')
+    await makeRecording(source, 'libx264', 2)
+    await session.write('video', 0, readFileSync(source))
+    await session.setStarted('video/webm;codecs=h264,opus', 0)
+    await session.close('finalising')
+
+    expect(session.sound()).toBeNull()
+    const result = await finalise({ session, outputFolder: join(folder, 'out'), now })
+
+    expect(await probe(result.path)).toMatchObject({ audioCodec: 'aac' })
   })
 
   it('keeps the recording when FFmpeg cannot read it', async () => {
