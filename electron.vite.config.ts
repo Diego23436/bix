@@ -16,8 +16,11 @@ const rendererRoot = resolve(__dirname, 'src/renderer')
  * `src/renderer/<name>/index.html` and add its name to RENDERER_WINDOWS in
  * `src/shared/constants.ts`. Nothing in this file has to change.
  */
+// The component gallery is built only for `npm run screenshots`.
+const pages = [...RENDERER_WINDOWS, ...(process.env['BIX_GALLERY'] === '1' ? ['gallery'] : [])]
+
 const rendererInput = Object.fromEntries(
-  RENDERER_WINDOWS.map((window) => [window, resolve(rendererRoot, window, 'index.html')]),
+  pages.map((page) => [page, resolve(rendererRoot, page, 'index.html')]),
 )
 
 /** Writes the Content Security Policy at the top of every page. */
