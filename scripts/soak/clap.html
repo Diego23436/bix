@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Bix clap test</title>
+    <style>
+      body {
+        margin: 0;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: #111;
+        color: #ddd;
+        font-family: monospace;
+      }
+      body.hit {
+        background: #fff;
+        color: #000;
+      }
+      output {
+        font-size: 16vw;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- For the manual check of microphone against picture. -->
+    <output>0.00</output>
+    <p>Press F11, then tap the space bar hard. The screen turns white.</p>
+    <script>
+      const output = document.querySelector('output')
+      const draw = () => {
+        output.textContent = (performance.now() / 1000).toFixed(2)
+        requestAnimationFrame(draw)
+      }
+      addEventListener('keydown', (event) => {
+        if (event.code === 'Space' && !event.repeat) {
+          document.body.classList.add('hit')
+          setTimeout(() => document.body.classList.remove('hit'), 500)
+        }
+      })
+      draw()
+    </script>
+  </body>
+</html>

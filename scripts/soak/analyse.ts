@@ -154,6 +154,8 @@ export type SoakResult = {
   framesPerSecond: number
   /** What the computer captures without recording, in the same session. */
   captureLimit: { before: number; after: number }
+  /** How many were found in the video. Each beep has one flash. */
+  events: { beeps: number; flashes: number }
 }
 
 const verdict = (passed: boolean): string => (passed ? 'PASS' : 'FAIL')
@@ -202,6 +204,9 @@ export function reportText(result: SoakResult): string {
       ? 'not measured'
       : `${number(result.videoEnginePercent)} % of the graphics video engine in use by Bix`
 
+  const { beeps, flashes } = result.events
+  // Anything white on the screen counts as a flash, so then no pair can be trusted.
+  const disturbed = Math.abs(beeps - flashes) > Math.max(2, beeps / 10)
   const { before, after } = result.captureLimit
   const limit = (before + after) / 2
   const lost = limit - result.framesPerSecond
@@ -224,12 +229,14 @@ export function reportText(result: SoakResult): string {
     ],
     [
       'NFR-03 Sound and picture < 80 ms apart',
-      sync
-        ? `at the start ${apart(sync.firstMs)}; at the end ${apart(sync.lastMs)}; drift ${number(sync.driftMs)} ms`
-        : result.withSound
-          ? 'no flash matched a beep: was the test window covered or minimised?'
-          : 'no sound in this run',
-      sync
+      disturbed
+        ? `${beeps} beeps but ${flashes} flashes: was the test window covered or minimised?`
+        : sync
+          ? `at the start ${apart(sync.firstMs)}; at the end ${apart(sync.lastMs)}; drift ${number(sync.driftMs)} ms`
+          : result.withSound
+            ? 'no flash matched a beep: was the test window covered or minimised?'
+            : 'no sound in this run',
+      sync && !disturbed
         ? verdict([sync.firstMs, sync.lastMs, sync.driftMs].every((ms) => Math.abs(ms) < 80))
         : 'not tested',
     ],
