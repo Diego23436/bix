@@ -6,7 +6,8 @@
  *
  * Other options: --video-only, --screen (record the whole screen, which shows
  * the test window), --windowed (small test window), --period 10 (seconds
- * between beeps).
+ * between beeps), --capture-only (count the pictures the computer can capture,
+ * without recording).
  *
  * The recording holds what the microphone heard, so it is deleted at the end.
  */
@@ -20,15 +21,18 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 
 import { _electron } from 'playwright'
-import type { ElectronApplication } from 'playwright'
+import type { ElectronApplication, Page } from 'playwright'
 
 import type { BixBridge } from '../src/shared/bridge.ts'
+import { PRESETS } from '../src/shared/recording.ts'
 import { upperCaseDriveLetter } from './drive-letter.ts'
 import {
   beepTimes,
+  captureText,
   cpuPercent,
   droppedShare,
   flashTimes,
+  frameRate,
   matchedOffsets,
   median,
   memoryGrowthMb,
@@ -55,12 +59,16 @@ const { values } = parseArgs({
     'video-only': { type: 'boolean', default: false },
     windowed: { type: 'boolean', default: false },
     screen: { type: 'boolean', default: false },
+    'capture-only': { type: 'boolean', default: false },
   },
 })
 const minutes = Number(values.minutes)
 const preset = values.preset as 'light' | 'standard' | 'smooth' | 'native'
 const withSound = !values['video-only']
 const root = upperCaseDriveLetter(process.cwd())
+const computer = `${cpus()[0]?.model.trim()}, ${Math.round(totalmem() / 2 ** 30)} GB, ${process.platform} ${release()}`
+const mode = values.screen ? 'screen' : 'window'
+const stamp = (): string => new Date().toISOString().slice(0, 19).replaceAll(':', '-')
 
 function fail(message: string): never {
   console.error(message)
@@ -133,6 +141,83 @@ function beepsIn(file: string): number[] {
   return beepTimes(samples, SOUND_RATE)
 }
 
+/**
+ * Asks for the screen as the recorder does and notes the time of each picture.
+ * It runs inside Bix, so it is written as text.
+ */
+function countFrames(page: Page, fps: number, seconds: number): Promise<number[]> {
+  const { maxWidth, maxHeight } = PRESETS[preset]
+  const video = {
+    width: { max: maxWidth },
+    height: { max: maxHeight },
+    frameRate: { ideal: fps, max: fps },
+  }
+
+  return page.evaluate(`(async () => {
+    const stream = await navigator.mediaDevices.getDisplayMedia({
+      video: ${JSON.stringify(video)},
+      audio: false,
+    })
+    const [track] = stream.getVideoTracks()
+    const reader = new MediaStreamTrackProcessor({ track }).readable.getReader()
+    const end = performance.now() + ${seconds * 1000}
+    const times = []
+
+    while (performance.now() < end) {
+      const { value, done } = await reader.read()
+      if (done) break
+      times.push(value.timestamp)
+      value.close()
+    }
+
+    await reader.cancel()
+    track.stop()
+    return times
+  })()`)
+}
+
+/** What the computer can capture when nothing is recorded. */
+async function captureOnly(app: ElectronApplication, page: Page): Promise<void> {
+  // Previews would capture the screen too.
+  await page.getByRole('button', { name: 'Library' }).click()
+  // The test window covers Bix, which must not slow down for that.
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows().forEach((open) => {
+      open.webContents.setBackgroundThrottling(false)
+    })
+  })
+  await sleep(2000)
+
+  const seconds = Math.round(minutes * 60)
+  const target = PRESETS[preset].fps
+  const runs = [{ fps: target as number, seconds }]
+
+  // Shows whether the computer could deliver more than Bix asks for.
+  if (target < 60) {
+    runs.push({ fps: 60, seconds: Math.min(seconds, 30) })
+  }
+
+  const asked = []
+
+  for (const run of runs) {
+    console.log(`Capturing at ${run.fps} fps for ${run.seconds} s. Do not use the computer.`)
+    asked.push({ fps: run.fps, ...frameRate(await countFrames(page, run.fps, run.seconds)) })
+  }
+
+  const report = captureText({
+    date: new Date().toLocaleString('en-GB'),
+    computer,
+    power: onBattery ? 'battery' : 'charger',
+    preset,
+    seconds,
+    asked,
+  })
+  const folder = join(root, 'soak-results', `${stamp()}-${preset}-capture-only`)
+  mkdirSync(folder, { recursive: true })
+  await writeFile(join(folder, 'soak_report.md'), report)
+  console.log(`\n${report}\nSaved in ${folder}`)
+}
+
 const free = await statfs(root)
 const freeBytes = free.bavail * free.bsize
 
@@ -172,6 +257,19 @@ const pattern = spawn(
     },
   },
 )
+pattern.on('error', (error) => {
+  console.error(`The test window could not start: ${error.message}`)
+})
+
+/** Windows may hold the folder a moment longer. That must not hide a result. */
+function removeWork(): void {
+  try {
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 })
+  } catch {
+    console.warn(`Could not delete the temporary folder. Delete it yourself: ${work}`)
+  }
+}
+
 /** Processor seconds used by the FFmpeg that converts the sound. */
 const converterSeconds = (): number =>
   Number(
@@ -196,6 +294,7 @@ try {
   try {
     const page = await app.firstWindow()
     await page.waitForLoadState()
+
     let sourceId: string | undefined
 
     for (let attempt = 0; sourceId === undefined && attempt < 20; attempt += 1) {
@@ -206,6 +305,14 @@ try {
 
     if (sourceId === undefined) {
       throw new Error('The test window did not appear')
+    }
+
+    if (values['capture-only']) {
+      await captureOnly(app, page)
+      await app.close()
+      pattern.kill()
+      removeWork()
+      process.exit(0)
     }
 
     if (values.screen) {
@@ -365,10 +472,10 @@ try {
 
   const result = {
     minutes,
-    preset: values.screen ? `${preset}, screen capture` : `${preset}, window capture`,
+    preset: `${preset}, ${mode} mode`,
     withSound,
     date: new Date().toLocaleString('en-GB'),
-    computer: `${cpus()[0]?.model.trim()}, ${Math.round(totalmem() / 2 ** 30)} GB, ${process.platform} ${release()}`,
+    computer,
     power: onBattery ? 'battery' : 'charger',
     mimeType: manifest.mimeType,
     videoEnginePercent:
@@ -387,11 +494,12 @@ try {
     memoryGrowthMb: memoryGrowthMb(samples),
     sync,
     soundFileErrorMs,
+    framesPerSecond: times.length / Number(duration),
   }
   const folder = join(
     root,
     'soak-results',
-    `${new Date().toISOString().slice(0, 19).replaceAll(':', '-')}-${preset}-${values.screen ? 'screen' : 'window'}${withSound ? '' : '-video-only'}`,
+    `${stamp()}-${preset}-${mode}${withSound ? '' : '-video-only'}`,
   )
   mkdirSync(folder, { recursive: true })
   await writeFile(
@@ -410,5 +518,5 @@ try {
   console.log(`\n${report}\nSaved in ${folder}`)
 } finally {
   pattern.kill()
-  rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 })
+  removeWork()
 }

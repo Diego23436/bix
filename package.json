@@ -18,7 +18,7 @@
     "typecheck": "node node_modules/@typescript/native/bin/tsc --noEmit -p tsconfig.node.json --composite false && node node_modules/@typescript/native/bin/tsc --noEmit -p tsconfig.web.json --composite false",
     "test": "node scripts/run-tests.ts run",
     "screenshots": "node scripts/screenshots.ts",
-    "soak": "node scripts/soak.ts",
+    "soak": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/soak.ts",
     "prepare": "husky"
   },
   "dependencies": {
