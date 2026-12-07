@@ -26,6 +26,18 @@ describe('createHomeWindowOptions', () => {
     expect(options.backgroundColor).toBe(WINDOW_BACKGROUND_DARK)
   })
 
+  it('applies the security baseline', () => {
+    expect(createHomeWindowOptions(preloadPath).webPreferences).toMatchObject({
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      nodeIntegrationInWorker: false,
+      webSecurity: true,
+      webviewTag: false,
+      spellcheck: false,
+    })
+  })
+
   it('loads the preload script it is given', () => {
     expect(createHomeWindowOptions(preloadPath).webPreferences?.preload).toBe(preloadPath)
   })
