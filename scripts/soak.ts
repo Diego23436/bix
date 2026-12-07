@@ -478,6 +478,7 @@ try {
     .sort((a, b) => a - b)
   const longestGap = times.reduce((gap, time, i) => Math.max(gap, time - (times[i - 1] ?? time)), 0)
   let sync = null
+  let events = { beeps: 0, flashes: 0 }
   let soundFileErrorMs = null
 
   if (withSound) {
@@ -505,6 +506,7 @@ try {
     const alone = beepsIn(join(sources, 'system.webm')).map((time) => time + offset)
     const errors = matchedOffsets(beeps, alone).map((seconds) => Math.abs(seconds) * 1000)
     soundFileErrorMs = errors.length > 0 ? Math.max(...errors) : null
+    events = { beeps: beeps.length, flashes: flashes.length }
     console.log(`  ${beeps.length} beeps and ${flashes.length} flashes found`)
   }
 
@@ -534,6 +536,7 @@ try {
     soundFileErrorMs,
     framesPerSecond: times.length / Number(duration),
     captureLimit: { before: limitBefore, after: limitAfter },
+    events,
   }
   const folder = join(
     root,

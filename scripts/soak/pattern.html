@@ -20,7 +20,7 @@
     <canvas width="1280" height="720"></canvas>
     <script>
       // A moving clock and a frame counter. Every few seconds the picture
-      // flashes white at the moment a 1 kHz beep is heard.
+      // flashes white at the moment a 1 kHz beep is sent to Windows.
       const period = Number(new URLSearchParams(location.search).get('period'))
       const canvas = document.querySelector('canvas')
       const paint = canvas.getContext('2d')
@@ -43,8 +43,10 @@
       }
 
       function draw() {
-        // What is leaving the speakers now, not what is being prepared.
-        const since = audio.getOutputTimestamp().contextTime - first
+        // The render clock: Bix records the sound when it is sent to Windows,
+        // before the speakers play it. Timed to the speakers, the speaker delay
+        // would be counted as an error of Bix.
+        const since = audio.currentTime - first
         const flash = since >= 0 && since % period < 0.1
 
         frame += 1

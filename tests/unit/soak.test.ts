@@ -166,6 +166,7 @@ describe('reportText', () => {
     soundFileErrorMs: 3,
     framesPerSecond: 29.9,
     captureLimit: { before: 30, after: 29.8 },
+    events: { beeps: 180, flashes: 180 },
   }
   const row = (text: string, id: string) => text.split('\n').find((line) => line.includes(id)) ?? ''
 
@@ -204,6 +205,13 @@ describe('reportText', () => {
     expect(row(near, 'Lost against')).toContain('recording 28.1 fps, 1.8 fps lost')
     expect(row(near, 'Lost against')).toContain('PASS')
     expect(row(far, 'Lost against')).toContain('FAIL')
+  })
+
+  it('does not judge the sound when other things were on the screen', () => {
+    const text = reportText({ ...result, events: { beeps: 36, flashes: 106 } })
+
+    expect(row(text, 'NFR-03')).toContain('36 beeps but 106 flashes')
+    expect(row(text, 'NFR-03')).toContain('not tested')
   })
 
   it('says so when the flashes were not seen', () => {
