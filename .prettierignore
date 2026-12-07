@@ -4,3 +4,4 @@ release/
 coverage/
 docs/private/
 package-lock.json
+soak-results/
