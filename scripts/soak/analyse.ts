@@ -152,6 +152,8 @@ export type SoakResult = {
   sync: { firstMs: number; lastMs: number; driftMs: number } | null
   soundFileErrorMs: number | null
   framesPerSecond: number
+  /** What the computer captures without recording, in the same session. */
+  captureLimit: { before: number; after: number }
 }
 
 const verdict = (passed: boolean): string => (passed ? 'PASS' : 'FAIL')
@@ -200,6 +202,10 @@ export function reportText(result: SoakResult): string {
       ? 'not measured'
       : `${number(result.videoEnginePercent)} % of the graphics video engine in use by Bix`
 
+  const { before, after } = result.captureLimit
+  const limit = (before + after) / 2
+  const lost = limit - result.framesPerSecond
+
   const rows = [
     [
       'NFR-01 Long recording',
@@ -210,6 +216,11 @@ export function reportText(result: SoakResult): string {
       'NFR-02 Dropped frames < 0.5 %',
       `${number(result.dropped * 100, 2)} %, longest gap ${number(result.longestGapMs)} ms`,
       verdict(result.dropped < 0.005),
+    ],
+    [
+      'Lost against this computer: at most 2 fps',
+      `capture only ${number(limit, 1)} fps (${number(before, 1)} before, ${number(after, 1)} after); recording ${number(result.framesPerSecond, 1)} fps, ${number(lost, 1)} fps lost`,
+      verdict(lost <= 2),
     ],
     [
       'NFR-03 Sound and picture < 80 ms apart',
