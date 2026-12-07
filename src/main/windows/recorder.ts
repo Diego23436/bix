@@ -1,24 +1,32 @@
 /** The hidden window that records. It exists only during a recording. */
 import { BrowserWindow } from 'electron'
 
+import type { PictureArea } from '../../shared/area'
 import { recorderStarted } from '../../shared/ipc'
 import type { RecordingConfig } from '../../shared/ipc'
 import type { RecorderHandle } from '../recording/controller'
 import { rendererUrlOrFile } from '../renderer-entry'
 import { secureWebPreferences } from './secure-web-preferences'
 
-export type RecorderWindow = RecorderHandle & { window: BrowserWindow }
+export type RecorderWindow = RecorderHandle & {
+  window: BrowserWindow
+  /** The recorded part of the screen moved. */
+  setPicture: (picture: PictureArea) => void
+}
 
 type Options = {
   preloadPath: string
   devServerUrl: string | undefined
   onGone: () => void
+  /** Null records the whole source. */
+  picture: PictureArea | null
 }
 
 export async function createRecorderWindow({
   preloadPath,
   devServerUrl,
   onGone,
+  picture,
 }: Options): Promise<RecorderWindow> {
   const window = new BrowserWindow({
     show: false,
@@ -45,7 +53,16 @@ export async function createRecorderWindow({
   return {
     window,
     start: async (config: RecordingConfig) =>
-      recorderStarted.parse(await run(`start(${JSON.stringify(config)})`)),
+      recorderStarted.parse(
+        await run(`start(${JSON.stringify(config)}, ${JSON.stringify(picture)})`),
+      ),
+    setPicture: (next) => {
+      if (!window.isDestroyed()) {
+        command(`setPicture(${JSON.stringify(next)})`).catch((error: unknown) => {
+          console.error('Bix could not move the recorded area', error)
+        })
+      }
+    },
     pause: () => command('pause()'),
     resume: () => command('resume()'),
     stop: () => command('stop()'),

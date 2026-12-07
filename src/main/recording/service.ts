@@ -15,6 +15,10 @@ import {
 import type { BrowserWindow, Streams, WebFrameMain } from 'electron'
 
 import type { RecordingConfig, RecordingState } from '../../shared/ipc'
+import { loadNativeWindows } from '../capture/native-window'
+import type { NativeWindows } from '../capture/native-window'
+import { createFollower } from '../capture/window-follower'
+import type { Follower } from '../capture/window-follower'
 import { startSoundEncoder } from '../ffmpeg/run'
 import { createRecorderWindow } from '../windows/recorder'
 import type { RecorderWindow } from '../windows/recorder'
@@ -31,18 +35,60 @@ type Options = {
   onState: (state: RecordingState) => void
 }
 
+/** Time for a window to come back from being minimised. */
+const RAISE_MS = 300
+
 export function createRecordingService(options: Options) {
   let active: { recorder: RecorderWindow; config: RecordingConfig } | null = null
+  let follower: Follower | null = null
   let blocker: number | null = null
+  let native: NativeWindows | null = null
+
+  /**
+   * On Windows a window is recorded as the part of the screen it covers,
+   * which is far smoother than capturing the window itself.
+   */
+  const followWindow = async (sourceId: string): Promise<Follower | null> => {
+    if (process.platform !== 'win32' || !sourceId.startsWith('window:')) {
+      return null
+    }
+
+    native ??= loadNativeWindows()
+    const windows = native
+    // The id is "window:<handle>:<number>".
+    const handle = Number(sourceId.split(':')[1])
+    windows.raise(handle)
+    await new Promise((resolve) => setTimeout(resolve, RAISE_MS))
+
+    const following = createFollower({
+      read: () => windows.state(handle),
+      screens: () =>
+        screen.getAllDisplays().map((display) => ({
+          id: String(display.id),
+          bounds: screen.dipToScreenRect(null, display.bounds),
+        })),
+      onChange: (picture) => active?.recorder.setPicture(picture),
+      onGone: () => void controller.problem('The screen or window you were recording is gone.'),
+    })
+
+    if (following.current() === null) {
+      throw new Error('The window you chose is closed or cannot be seen.')
+    }
+
+    return following
+  }
 
   const controller = createRecordingController({
     async createRecorder(config) {
+      follower = await followWindow(config.sourceId)
       const recorder = await createRecorderWindow({
+        picture: follower?.current() ?? null,
         preloadPath: options.preloadPath,
         devServerUrl: options.devServerUrl,
         onGone: () => void controller.problem('The recorder stopped by itself.'),
       })
       active = { recorder, config }
+      follower?.start()
 
       return recorder
     },
@@ -73,6 +119,8 @@ export function createRecordingService(options: Options) {
           blocker = null
         }
 
+        follower?.stop()
+        follower = null
         active = null
         options.homeWindow()?.setContentProtection(false)
       },
@@ -80,7 +128,7 @@ export function createRecordingService(options: Options) {
     onState: options.onState,
   })
 
-  const streamsFor = async (frame: WebFrameMain | null): Promise<Streams> => {
+  const streamsFor = async (frame: WebFrameMain | null, withSound: boolean): Promise<Streams> => {
     if (frame === null || !options.isAppUrl(frame.url)) {
       return {}
     }
@@ -92,11 +140,13 @@ export function createRecordingService(options: Options) {
     })
 
     if (recording !== null) {
-      const video = sources.find((source) => source.id === recording.config.sourceId)
+      // Asked again each time: the window may have moved to another screen.
+      const picture = follower?.current()
+      const video = sources.find((source) =>
+        picture ? source.display_id === picture.displayId : source.id === recording.config.sourceId,
+      )
 
-      return video === undefined
-        ? {}
-        : { video, ...(recording.config.audio.system.enabled ? { audio: 'loopback' } : {}) }
+      return video === undefined ? {} : { video, ...(withSound ? { audio: 'loopback' } : {}) }
     }
 
     // The Home window asks only to show the level of the system sound.
@@ -105,11 +155,11 @@ export function createRecordingService(options: Options) {
       sources.find((source) => source.display_id === primary) ??
       sources.find((source) => source.id.startsWith('screen:'))
 
-    return video === undefined ? {} : { video, audio: 'loopback' }
+    return video === undefined ? {} : { video, ...(withSound ? { audio: 'loopback' } : {}) }
   }
 
   electronSession.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
-    streamsFor(request.frame)
+    streamsFor(request.frame, request.audioRequested)
       .catch((error: unknown) => {
         console.error('Bix could not open the capture source', error)
         return {}

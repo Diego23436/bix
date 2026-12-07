@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import ffmpegPath from 'ffmpeg-static'
 import ffprobe from 'ffprobe-static'
 
+import { KEY_FRAME_MS } from '../../shared/recording'
 import { soundArgs } from './commands'
 
 /** In a packaged app programs live outside the archive. */
@@ -83,7 +84,11 @@ export async function findStart(
     time: Math.round(Number(/pts_time=([-\d.]+)/.exec(line)?.[1]) * 1000),
     key: line.includes('flags=K'),
   }))
-  const keyFrame = packets.find(({ kind, key, time }) => kind === 'video' && key && time >= readyMs)
+  // A much later key frame would cut real content, so then nothing is cut.
+  const keyFrame = packets.find(
+    ({ kind, key, time }) =>
+      kind === 'video' && key && time >= readyMs && time <= readyMs + 2 * KEY_FRAME_MS,
+  )
 
   return {
     trimMs: readyMs > 0 ? (keyFrame?.time ?? 0) : 0,

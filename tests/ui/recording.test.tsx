@@ -148,6 +148,16 @@ describe('starting a recording', () => {
     expect(bridge.recording.start.mock.calls[0]?.[0].sourceId).toBe('window:7:0')
   })
 
+  it('says that windows in front are recorded, in window mode only', async () => {
+    await ready()
+    const note = () => screen.queryByText(/passes in front of it is recorded too/)
+    expect(note()).toBeNull()
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Window' }))
+
+    expect(note()).toBeTruthy()
+  })
+
   it('keeps the parts that come later switched off', async () => {
     await ready()
 
