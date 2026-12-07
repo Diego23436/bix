@@ -11,7 +11,7 @@ export function App(): React.JSX.Element {
       className="flex h-screen w-screen select-none items-center justify-center bg-bg text-text"
       style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
     >
-      <p className="text-[20px] font-semibold tracking-[-0.01em]">Bix</p>
+      <p className="text-title">Bix</p>
     </main>
   )
 }
