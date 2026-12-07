@@ -1,0 +1,104 @@
+/* Shared styles. Every renderer page imports this file once. */
+@import 'tailwindcss';
+@import './fonts.css';
+@import './tokens.css';
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  line-height: 20px;
+  font-weight: 450;
+  overflow: hidden;
+  user-select: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-500);
+  outline-offset: 2px;
+}
+
+/* Frameless windows are moved by dragging marked areas. */
+.drag {
+  -webkit-app-region: drag;
+}
+
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+.logo-mark {
+  background: linear-gradient(135deg, var(--logo-from), var(--logo-via), var(--logo-to));
+}
+
+.rec-pulse {
+  animation: rec-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes rec-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* Menus, tooltips and toasts rise 4px as they appear. */
+.rise-in {
+  animation: rise-in 200ms var(--ease-base);
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.dialog-in {
+  animation: dialog-in 320ms var(--ease-base);
+}
+
+/* `scale` alone: the dialog is centred with `translate`, which stays as it is. */
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    scale: 0.98;
+  }
+}
+
+.fade-in {
+  animation: fade-in 120ms ease-out;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+/* "Reduce motion": movement becomes a short fade. */
+@media (prefers-reduced-motion: reduce) {
+  .rise-in,
+  .dialog-in {
+    animation: fade-in 120ms ease-out;
+  }
+
+  .rec-pulse {
+    animation: none;
+  }
+
+  * {
+    transition-property: opacity, color, background-color, border-color !important;
+  }
+}

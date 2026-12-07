@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { createHomeWindowOptions } from '../../src/main/windows/home'
-import { HOME_WINDOW, WINDOW_BACKGROUND_DARK } from '../../src/shared/constants'
+import { HOME_WINDOW, WINDOW_BACKGROUND } from '../../src/shared/constants'
 
 describe('createHomeWindowOptions', () => {
   const preloadPath = '/fake/path/to/preload.js'
@@ -23,7 +23,7 @@ describe('createHomeWindowOptions', () => {
     const options = createHomeWindowOptions(preloadPath)
 
     expect(options.show).toBe(false)
-    expect(options.backgroundColor).toBe(WINDOW_BACKGROUND_DARK)
+    expect(options.backgroundColor).toBe(WINDOW_BACKGROUND.dark)
   })
 
   it('applies the security baseline', () => {

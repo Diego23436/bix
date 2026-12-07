@@ -1,7 +1,7 @@
 import { BrowserWindow } from 'electron'
 import type { BrowserWindowConstructorOptions } from 'electron'
 
-import { HOME_WINDOW, WINDOW_BACKGROUND_DARK } from '../../shared/constants'
+import { HOME_WINDOW, WINDOW_BACKGROUND } from '../../shared/constants'
 import { rendererUrlOrFile } from '../renderer-entry'
 import { secureWebPreferences } from './secure-web-preferences'
 
@@ -18,7 +18,7 @@ export function createHomeWindowOptions(preloadPath: string): BrowserWindowConst
     minHeight: HOME_WINDOW.minHeight,
     show: false,
     frame: false,
-    backgroundColor: WINDOW_BACKGROUND_DARK,
+    backgroundColor: WINDOW_BACKGROUND.dark,
     webPreferences: secureWebPreferences(preloadPath),
   }
 }

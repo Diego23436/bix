@@ -12,11 +12,10 @@ export const HOME_WINDOW = {
 } as const
 
 /**
- * Dark theme background (token `bg`, section 8.1).
- * Windows are created with this colour so no white flash can appear
- * before the page is painted.
+ * Background of each theme (token `bg`, section 8.1). Windows are created
+ * with this colour so no flash can appear before the page is painted.
  */
-export const WINDOW_BACKGROUND_DARK = '#0A0D14'
+export const WINDOW_BACKGROUND = { dark: '#0A0D14', light: '#F6F7FA' } as const
 
 /** Renderer windows. Each name is a folder in `src/renderer`. */
 export const RENDERER_WINDOWS = ['home'] as const

@@ -1,0 +1,126 @@
+/**
+ * Design tokens (SRS section 8). This is the only renderer file with raw
+ * colour values. Dark is the default; the main process switches the colour
+ * scheme, so the light block needs no script and never flashes.
+ */
+:root {
+  color-scheme: dark;
+
+  --accent-400: #5a8bff;
+  --accent-500: #2f6bff;
+  --accent-600: #1f55e0;
+  --rec: #ff3b4f;
+  --warning: #f5a524;
+  --success: #1fb57a;
+
+  --bg: #0a0d14;
+  --surface-1: #11151e;
+  --surface-2: #171c27;
+  --border: #232a38;
+  --text: #e9ecf3;
+  --text-muted: #8a93a8;
+
+  --accent-hover: var(--accent-400);
+  --accent-pressed: var(--accent-600);
+  --accent-text: var(--accent-400);
+  --on-accent: #ffffff;
+
+  --track-video: #2f6bff;
+  --track-voice: #14b8a6;
+  --track-system: #8b5cf6;
+  --track-music: #f5a524;
+  --track-text: #ec4899;
+
+  /* Close button of the Windows title bar: a platform colour. */
+  --window-close: #c42b1c;
+  --scrim: rgba(0, 0, 0, 0.5);
+  --badge-scrim: rgba(0, 0, 0, 0.72);
+
+  --logo-from: #5a8bff;
+  --logo-via: #2f6bff;
+  --logo-to: #1f4fd6;
+
+  --depth-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --depth-md: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --depth-overlay: 0 24px 64px rgba(0, 0, 0, 0.5);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+
+    --bg: #f6f7fa;
+    --surface-1: #ffffff;
+    --surface-2: #eff2f7;
+    --border: #dfe4ec;
+    --text: #0e1220;
+    --text-muted: #596277;
+
+    --accent-hover: var(--accent-600);
+    --accent-text: var(--accent-600);
+
+    --depth-sm: 0 1px 2px rgba(0, 0, 0, 0.1);
+    --depth-md: 0 8px 24px rgba(0, 0, 0, 0.14);
+    --depth-overlay: 0 24px 64px rgba(0, 0, 0, 0.2);
+  }
+}
+
+/* Names that Tailwind turns into classes. Its own palette and sizes are removed. */
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-bg: var(--bg);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--text-muted);
+  --color-accent: var(--accent-500);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-pressed: var(--accent-pressed);
+  --color-accent-text: var(--accent-text);
+  --color-on-accent: var(--on-accent);
+  --color-rec: var(--rec);
+  --color-warning: var(--warning);
+  --color-success: var(--success);
+  --color-window-close: var(--window-close);
+  --color-scrim: var(--scrim);
+  --color-badge-scrim: var(--badge-scrim);
+
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+
+  --text-*: initial;
+  --text-display: 28px;
+  --text-display--line-height: 34px;
+  --text-display--font-weight: 650;
+  --text-display--letter-spacing: -0.01em;
+  --text-title: 20px;
+  --text-title--line-height: 28px;
+  --text-title--font-weight: 600;
+  --text-title--letter-spacing: -0.01em;
+  --text-heading: 15px;
+  --text-heading--line-height: 22px;
+  --text-heading--font-weight: 600;
+  --text-body: 13.5px;
+  --text-body--line-height: 20px;
+  --text-body--font-weight: 450;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-caption--font-weight: 500;
+
+  --radius-*: initial;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  --shadow-*: initial;
+  --shadow-sm: var(--depth-sm);
+  --shadow-md: var(--depth-md);
+  --shadow-overlay: var(--depth-overlay);
+
+  --ease-base: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --default-transition-duration: 120ms;
+  --default-transition-timing-function: ease-out;
+}
