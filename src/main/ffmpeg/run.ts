@@ -4,6 +4,8 @@ import { spawn } from 'node:child_process'
 import ffmpegPath from 'ffmpeg-static'
 import ffprobe from 'ffprobe-static'
 
+import { soundArgs } from './commands'
+
 /** In a packaged app programs live outside the archive. */
 const unpacked = (path: string): string => path.replace('app.asar', 'app.asar.unpacked')
 
@@ -86,6 +88,62 @@ export async function findStart(
   return {
     trimMs: readyMs > 0 ? (keyFrame?.time ?? 0) : 0,
     soundMs: Math.max(packets.find(({ kind }) => kind === 'audio')?.time ?? 0, 0),
+  }
+}
+
+/** Receives the recording piece by piece. */
+export type SoundEncoder = {
+  write: (data: Uint8Array) => void
+  /** Resolves to true when the whole sound was converted. */
+  finish: () => Promise<boolean>
+  stop: () => void
+}
+
+export function startSoundEncoder(output: string, aacKbps: number): SoundEncoder {
+  if (ffmpegPath === null) {
+    throw new Error('FFmpeg is missing from this installation')
+  }
+
+  const child = spawn(
+    unpacked(ffmpegPath),
+    ['-hide_banner', '-loglevel', 'error', '-nostats', ...soundArgs(output, aacKbps)],
+    { windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] },
+  )
+  let errors = ''
+  const finished = new Promise<boolean>((resolve) => {
+    child.on('error', (error) => {
+      console.error('Bix could not convert the sound while recording', error)
+      resolve(false)
+    })
+    child.on('close', (code) => {
+      if (code !== 0 && code !== null) {
+        console.error('Bix could not convert the sound while recording', errors.trim())
+      }
+
+      resolve(code === 0)
+    })
+  })
+
+  child.stderr.on('data', (data: Buffer) => {
+    errors = (errors + data.toString()).slice(-2000)
+  })
+  // A converter that has ended must not end Bix with it.
+  child.stdin.on('error', () => undefined)
+
+  return {
+    write(data) {
+      if (child.stdin.writable) {
+        child.stdin.write(data)
+      }
+    },
+    finish() {
+      child.stdin.end()
+
+      return finished
+    },
+    stop() {
+      child.kill()
+    },
   }
 }
 

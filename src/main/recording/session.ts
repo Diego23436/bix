@@ -5,7 +5,9 @@
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import { PRESETS } from '../../shared/recording'
 import type { PresetName, StreamName } from '../../shared/recording'
+import type { SoundEncoder } from '../ffmpeg/run'
 import { createChunkWriter, openForAppend } from './chunk-writer'
 import type { ChunkWriter } from './chunk-writer'
 
@@ -41,6 +43,8 @@ export type Session = {
   setStarted: (mimeType: string, readyMs: number) => Promise<void>
   setElapsed: (milliseconds: number) => void
   manifest: () => Manifest
+  /** The sound converted while recording, once closed, or null. */
+  sound: () => string | null
   /** Closes the files and writes the last manifest. */
   close: (status: ManifestStatus) => Promise<void>
   discard: () => Promise<void>
@@ -51,11 +55,20 @@ type Options = {
   id: string
   streams: readonly StreamName[]
   preset: PresetName
+  /** Converts the sound of the video while it is being recorded. */
+  encodeSound?: (output: string, aacKbps: number) => SoundEncoder
 }
 
-export async function createSession({ root, id, streams, preset }: Options): Promise<Session> {
+export async function createSession(options: Options): Promise<Session> {
+  const { root, id, streams, preset, encodeSound } = options
   const folder = join(root, id)
   await mkdir(folder, { recursive: true })
+
+  const soundFile = join(folder, 'audio.mka')
+  const encoder = streams.some((stream) => stream !== 'video')
+    ? encodeSound?.(soundFile, PRESETS[preset].aacKbps)
+    : undefined
+  let converted = false
 
   const writers = new Map<StreamName, ChunkWriter>(
     streams.map((stream) => [
@@ -118,9 +131,16 @@ export async function createSession({ root, id, streams, preset }: Options): Pro
     write(stream, sequence, data) {
       const writer = writers.get(stream)
 
-      return writer
-        ? writer.write(sequence, data)
-        : Promise.reject(new Error(`This recording has no ${stream} stream`))
+      if (!writer) {
+        return Promise.reject(new Error(`This recording has no ${stream} stream`))
+      }
+
+      // The same bytes, in the same order, as in the file.
+      return writer.write(sequence, data).then(() => {
+        if (stream === 'video') {
+          encoder?.write(data)
+        }
+      })
     },
     setStarted(type, ready) {
       mimeType = type
@@ -132,15 +152,19 @@ export async function createSession({ root, id, streams, preset }: Options): Pro
       elapsedMs = milliseconds
     },
     manifest,
+    sound: () => (converted ? soundFile : null),
     async close(finalStatus) {
       await closeFiles()
+      converted = (await encoder?.finish()) ?? false
       status = finalStatus
       await save()
     },
     async discard() {
+      encoder?.stop()
       await closeFiles()
       await saving
-      await rm(folder, { recursive: true, force: true })
+      // The converter may need a moment to let go of its file.
+      await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
     },
   }
 }
