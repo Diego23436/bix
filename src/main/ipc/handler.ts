@@ -10,11 +10,11 @@ export type SenderEvent = { senderFrame: { url: string } | null }
  * Wraps a handler so that it only runs for a page of the app and for a
  * payload that matches the contract. The result is checked too.
  */
-export function createHandler<C extends IpcChannel>(
+export function createHandler<C extends IpcChannel, E extends SenderEvent>(
   channel: C,
-  run: (payload: IpcPayload<C>) => IpcResult<C> | Promise<IpcResult<C>>,
+  run: (payload: IpcPayload<C>, event: E) => IpcResult<C> | Promise<IpcResult<C>>,
   isTrustedUrl: (url: string) => boolean,
-): (event: SenderEvent, payload: unknown) => Promise<IpcResult<C>> {
+): (event: E, payload: unknown) => Promise<IpcResult<C>> {
   return async (event, payload) => {
     const url = event.senderFrame?.url
 
@@ -23,7 +23,7 @@ export function createHandler<C extends IpcChannel>(
     }
 
     const schemas: { payload: ZodType; result: ZodType } = ipcContract[channel]
-    const result = await run(schemas.payload.parse(payload) as IpcPayload<C>)
+    const result = await run(schemas.payload.parse(payload) as IpcPayload<C>, event)
 
     return schemas.result.parse(result) as IpcResult<C>
   }
