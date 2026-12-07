@@ -2,7 +2,7 @@ import { resolve } from 'node:path'
 
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
+import { defineConfig } from 'electron-vite'
 
 import { RENDERER_WINDOWS } from './src/shared/constants'
 
@@ -20,7 +20,6 @@ const rendererInput = Object.fromEntries(
 
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin()],
     build: {
       rolldownOptions: {
         input: resolve(__dirname, 'src/main/index.ts'),
@@ -28,7 +27,6 @@ export default defineConfig({
     },
   },
   preload: {
-    plugins: [externalizeDepsPlugin()],
     build: {
       rolldownOptions: {
         input: resolve(__dirname, 'src/preload/index.ts'),

@@ -5,10 +5,13 @@
     "src/main/**/*",
     "src/preload/**/*",
     "src/shared/**/*",
-    "tests/unit/**/*"
+    "tests/unit/**/*",
+    "scripts/**/*"
   ],
   "compilerOptions": {
     "composite": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
     "target": "ES2023",
     "lib": ["ES2023"],
     "module": "ESNext",
