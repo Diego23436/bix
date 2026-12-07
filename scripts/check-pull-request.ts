@@ -5,6 +5,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 
+import { findCommitProblems } from './commit-rules.ts'
 import { describeViolations, findViolations, loadWordList } from './message-rules.ts'
 
 type PullRequestEvent = {
@@ -30,11 +31,15 @@ if (words.length === 0) {
   console.log('::warning::BLOCKED_WORDS is not set. Only the fixed rules are checked.')
 }
 
-const commits = execFileSync('git', ['log', '--format=%B', `${pr.base.sha}..${pr.head.sha}`], {
-  encoding: 'utf8',
-})
+const gitLog = (format: string): string =>
+  execFileSync('git', ['log', `--format=${format}`, `${pr.base.sha}..${pr.head.sha}`], {
+    encoding: 'utf8',
+  })
 
-const reports = [
+const commits = gitLog('%B')
+const subjects = gitLog('%s').split('\n').filter(Boolean)
+
+const textReports = [
   ['Title', pr.title],
   ['Body', pr.body ?? ''],
   ['Commit messages', commits],
@@ -44,9 +49,11 @@ const reports = [
   return violations.length > 0 ? [describeViolations(source, violations)] : []
 })
 
+const reports = [...textReports, ...findCommitProblems(subjects)]
+
 if (reports.length > 0) {
   console.error(reports.join('\n'))
   process.exit(1)
 }
 
-console.log('Pull request text is clean.')
+console.log('Pull request text and commits are clean.')
