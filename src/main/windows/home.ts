@@ -1,7 +1,8 @@
-import { BrowserWindow } from 'electron'
+import { BrowserWindow, nativeTheme } from 'electron'
 import type { BrowserWindowConstructorOptions } from 'electron'
 
 import { HOME_WINDOW, WINDOW_BACKGROUND } from '../../shared/constants'
+import { IPC_EVENTS } from '../../shared/ipc-channels'
 import { rendererUrlOrFile } from '../renderer-entry'
 import { secureWebPreferences } from './secure-web-preferences'
 
@@ -10,7 +11,10 @@ import { secureWebPreferences } from './secure-web-preferences'
  * no-flash settings and the security baseline can be tested without
  * starting Electron.
  */
-export function createHomeWindowOptions(preloadPath: string): BrowserWindowConstructorOptions {
+export function createHomeWindowOptions(
+  preloadPath: string,
+  dark: boolean,
+): BrowserWindowConstructorOptions {
   return {
     width: HOME_WINDOW.width,
     height: HOME_WINDOW.height,
@@ -18,7 +22,7 @@ export function createHomeWindowOptions(preloadPath: string): BrowserWindowConst
     minHeight: HOME_WINDOW.minHeight,
     show: false,
     frame: false,
-    backgroundColor: WINDOW_BACKGROUND.dark,
+    backgroundColor: dark ? WINDOW_BACKGROUND.dark : WINDOW_BACKGROUND.light,
     webPreferences: secureWebPreferences(preloadPath),
   }
 }
@@ -28,11 +32,31 @@ export function createHomeWindow(
   preloadPath: string,
   devServerUrl: string | undefined,
 ): BrowserWindow {
-  const window = new BrowserWindow(createHomeWindowOptions(preloadPath))
+  const window = new BrowserWindow(
+    createHomeWindowOptions(preloadPath, nativeTheme.shouldUseDarkColors),
+  )
 
   window.once('ready-to-show', () => {
     window.show()
   })
+
+  const followTheme = (): void => {
+    window.setBackgroundColor(
+      nativeTheme.shouldUseDarkColors ? WINDOW_BACKGROUND.dark : WINDOW_BACKGROUND.light,
+    )
+  }
+
+  nativeTheme.on('updated', followTheme)
+  window.once('closed', () => {
+    nativeTheme.off('updated', followTheme)
+  })
+
+  const reportMaximized = (): void => {
+    window.webContents.send(IPC_EVENTS.windowMaximizedChanged, window.isMaximized())
+  }
+
+  window.on('maximize', reportMaximized)
+  window.on('unmaximize', reportMaximized)
 
   const entry = rendererUrlOrFile('home', devServerUrl)
 

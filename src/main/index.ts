@@ -1,12 +1,13 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, nativeTheme } from 'electron'
 
 import { registerIpcHandlers } from './ipc/register'
 import { rendererRoot } from './renderer-entry'
 import { lockDownApp } from './security/lockdown'
 import { isAppPage } from './security/rules'
+import { createThemeStore } from './theme-store'
 import { createHomeWindow } from './windows/home'
 
 const preloadPath = join(__dirname, '../preload/index.js')
@@ -51,7 +52,12 @@ if (!isFirstInstance) {
       const rendererRootUrl = pathToFileURL(rendererRoot()).href
 
       lockDownApp(devServerUrl)
-      registerIpcHandlers((url) => isAppPage(url, rendererRootUrl, devServerUrl))
+      const themeStore = createThemeStore(join(app.getPath('userData'), 'theme.json'))
+      nativeTheme.themeSource = themeStore.read()
+      registerIpcHandlers({
+        isTrustedUrl: (url) => isAppPage(url, rendererRootUrl, devServerUrl),
+        themeStore,
+      })
       openHomeWindow()
     },
     (error: unknown) => {

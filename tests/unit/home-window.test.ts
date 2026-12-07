@@ -7,7 +7,7 @@ describe('createHomeWindowOptions', () => {
   const preloadPath = '/fake/path/to/preload.js'
 
   it('uses the sizes from the screen specification', () => {
-    const options = createHomeWindowOptions(preloadPath)
+    const options = createHomeWindowOptions(preloadPath, true)
 
     expect(options.width).toBe(HOME_WINDOW.width)
     expect(options.height).toBe(HOME_WINDOW.height)
@@ -16,18 +16,24 @@ describe('createHomeWindowOptions', () => {
   })
 
   it('is frameless, so the window can draw its own title bar', () => {
-    expect(createHomeWindowOptions(preloadPath).frame).toBe(false)
+    expect(createHomeWindowOptions(preloadPath, true).frame).toBe(false)
   })
 
   it('starts hidden with the dark background, so no white flash can appear', () => {
-    const options = createHomeWindowOptions(preloadPath)
+    const options = createHomeWindowOptions(preloadPath, true)
 
     expect(options.show).toBe(false)
     expect(options.backgroundColor).toBe(WINDOW_BACKGROUND.dark)
   })
 
+  it('uses the light background for the light theme', () => {
+    expect(createHomeWindowOptions(preloadPath, false).backgroundColor).toBe(
+      WINDOW_BACKGROUND.light,
+    )
+  })
+
   it('applies the security baseline', () => {
-    expect(createHomeWindowOptions(preloadPath).webPreferences).toMatchObject({
+    expect(createHomeWindowOptions(preloadPath, true).webPreferences).toMatchObject({
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
@@ -39,6 +45,6 @@ describe('createHomeWindowOptions', () => {
   })
 
   it('loads the preload script it is given', () => {
-    expect(createHomeWindowOptions(preloadPath).webPreferences?.preload).toBe(preloadPath)
+    expect(createHomeWindowOptions(preloadPath, true).webPreferences?.preload).toBe(preloadPath)
   })
 })
