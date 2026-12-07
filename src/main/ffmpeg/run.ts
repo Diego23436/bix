@@ -56,6 +56,39 @@ export async function runFfmpeg(
   )
 }
 
+/**
+ * Reads the first seconds of a recording:
+ * - `trimMs`: the first key frame at or after `readyMs`, or 0 for none.
+ * - `soundMs`: where the sound begins. The picture usually comes first.
+ */
+export async function findStart(
+  file: string,
+  readyMs: number,
+): Promise<{ trimMs: number; soundMs: number }> {
+  const output = await run(ffprobe.path, [
+    '-v',
+    'error',
+    '-read_intervals',
+    `%+${Math.ceil(readyMs / 1000) + 5}`,
+    '-show_entries',
+    'packet=codec_type,pts_time,flags',
+    '-of',
+    'compact=p=0',
+    file,
+  ])
+  const packets = output.split('\n').map((line) => ({
+    kind: /codec_type=(\w+)/.exec(line)?.[1],
+    time: Math.round(Number(/pts_time=([-\d.]+)/.exec(line)?.[1]) * 1000),
+    key: line.includes('flags=K'),
+  }))
+  const keyFrame = packets.find(({ kind, key, time }) => kind === 'video' && key && time >= readyMs)
+
+  return {
+    trimMs: readyMs > 0 ? (keyFrame?.time ?? 0) : 0,
+    soundMs: Math.max(packets.find(({ kind }) => kind === 'audio')?.time ?? 0, 0),
+  }
+}
+
 export type Probe = {
   durationMs: number
   videoCodec: string | null

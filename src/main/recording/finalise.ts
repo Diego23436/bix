@@ -8,10 +8,10 @@ import { join, basename } from 'node:path'
 
 import { finaliseModeOf, PRESETS, STREAMS } from '../../shared/recording'
 import { copyArgs, finaliseArgs } from '../ffmpeg/commands'
-import { probe, runFfmpeg } from '../ffmpeg/run'
+import { findStart, probe, runFfmpeg } from '../ffmpeg/run'
 import { recordingFileName, reserveFile } from './names'
 import { STREAM_FILES } from './session'
-import type { Session } from './session'
+import type { Manifest, Session } from './session'
 
 type Options = {
   session: Session
@@ -38,9 +38,14 @@ export async function finalise({
   const building = join(sources, 'output.mp4')
 
   try {
+    const input = join(session.folder, STREAM_FILES.video)
+    // The picture stands still while the encoder wakes up: cut that part off.
+    const { trimMs, soundMs } = await findStart(input, manifest.readyMs)
+
     await runFfmpeg(
       finaliseArgs({
-        input: join(session.folder, STREAM_FILES.video),
+        input,
+        trimMs,
         output: building,
         mode: finaliseModeOf(manifest.mimeType),
         aacKbps: PRESETS[manifest.preset].aacKbps,
@@ -72,7 +77,7 @@ export async function finalise({
 
     await writeFile(
       join(sources, 'manifest.json'),
-      `${JSON.stringify({ ...manifest, status: 'saved', video: basename(path) }, null, 2)}\n`,
+      `${JSON.stringify(savedManifest(manifest, basename(path), trimMs, soundMs), null, 2)}\n`,
     )
     await rm(session.folder, { recursive: true, force: true })
     onProgress?.(1)
@@ -83,6 +88,21 @@ export async function finalise({
     await rm(sources, { recursive: true, force: true })
     throw error
   }
+}
+
+/**
+ * Each sound file begins with the sound of the video file, which was then cut.
+ * `offsetMs` is where its first sample belongs on the video's timeline.
+ */
+function savedManifest(manifest: Manifest, video: string, trimMs: number, soundMs: number) {
+  const streams = Object.fromEntries(
+    Object.entries(manifest.streams).map(([name, stream]) => [
+      name,
+      { ...stream, offsetMs: name === 'video' ? 0 : soundMs - trimMs },
+    ]),
+  )
+
+  return { ...manifest, status: 'saved', video, trimMs, streams }
 }
 
 /** A damaged sound file must not stop the video from being saved. */
