@@ -4,6 +4,19 @@ All notable changes to Bix are written here.
 
 ## [Unreleased]
 
+## [0.3.0]
+
+### Added
+
+- Design system: dark and light colours, the Inter font and the core controls.
+- Home window with its own title bar, a sidebar and a theme switch (dark, light
+  or system) that is remembered.
+- Record page: screens and windows with live thumbnails, refreshed every 2
+  seconds, with loading, empty and error states. Controls that are not built yet
+  are shown as "Available soon".
+- `npm run screenshots` saves pictures of the app and of every component.
+- Pull requests are refused if a commit has no ticket id or is unfinished.
+
 ## [0.2.0]
 
 ### Added
