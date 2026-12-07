@@ -15,6 +15,9 @@ const bridge: BixBridge = {
   app: {
     getVersion: () => invoke(IPC_CHANNELS.appVersion),
   },
+  sources: {
+    list: (kind) => invoke(IPC_CHANNELS.sourcesList, kind),
+  },
   theme: {
     get: () => invoke(IPC_CHANNELS.themeGet),
     set: (theme) => invoke(IPC_CHANNELS.themeSet, theme),

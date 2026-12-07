@@ -4,6 +4,7 @@
  */
 export const IPC_CHANNELS = {
   appVersion: 'app:version',
+  sourcesList: 'sources:list',
   themeGet: 'theme:get',
   themeSet: 'theme:set',
   windowMinimize: 'window:minimize',
