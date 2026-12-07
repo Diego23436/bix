@@ -24,6 +24,8 @@ npm install
 npm run dev
 ```
 
+Before a pull request, run `npm run check` (lint, type check and tests).
+
 ## Author
 
 Nk Forlan - [nkforlan.tech](https://nkforlan.tech)
