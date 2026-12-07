@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+
 import type { CaptureSource, SourceKind } from '../../../shared/ipc'
 import { Button } from '../../ui/button'
 import { EmptyState } from '../../ui/empty-state'
@@ -21,12 +23,23 @@ export function SourcePicker({ kind }: { kind: SourceKind }): React.JSX.Element 
   const { state, retry } = useSources(kind)
   const chosen = useRecordSetup((setup) => setup.selected[kind])
   const select = useRecordSetup((setup) => setup.select)
+  const sources = state.status === 'ready' ? state.sources : null
+  // A screen is always chosen. A window is never chosen for the user.
+  const fallback = kind === 'screen' ? (sources?.[0]?.id ?? '') : ''
+  const value = sources?.some((source) => source.id === chosen) ? chosen : fallback
+
+  // The Start button records what is shown as chosen.
+  useEffect(() => {
+    if (sources !== null && value !== chosen) {
+      select(kind, value)
+    }
+  }, [sources, value, chosen, kind, select])
 
   if (state.status === 'loading') {
     return <Loading />
   }
 
-  if (state.status === 'error') {
+  if (state.status === 'error' || sources === null) {
     return (
       <EmptyState
         title="Bix could not look at your screen"
@@ -36,15 +49,9 @@ export function SourcePicker({ kind }: { kind: SourceKind }): React.JSX.Element 
     )
   }
 
-  const { sources } = state
-
   if (sources.length === 0) {
     return <EmptyState title={TEXT[kind].none} description={TEXT[kind].help} />
   }
-
-  // A screen is always chosen. A window is never chosen for the user.
-  const fallback = kind === 'screen' ? (sources[0]?.id ?? '') : ''
-  const value = sources.some((source) => source.id === chosen) ? chosen : fallback
 
   return (
     <SourceGrid

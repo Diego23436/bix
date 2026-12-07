@@ -3,10 +3,15 @@ import './setup'
 
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from '../../src/renderer/home/app'
 import { installFakeBridge } from './bridge'
+
+vi.mock('../../src/renderer/audio/preview', () => ({
+  watchLevel: () => new Promise(() => undefined),
+}))
+vi.mock('../../src/renderer/audio/devices', () => ({ watchMicrophones: () => () => undefined }))
 
 let bridge: ReturnType<typeof installFakeBridge>
 
