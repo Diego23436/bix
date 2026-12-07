@@ -6,9 +6,9 @@
 /** Quality presets (SRS 5.2). Resolution is a maximum: nothing is scaled up. */
 export const PRESETS = {
   light: {
-    label: 'Light · 720p 30 fps',
-    maxWidth: 1280,
-    maxHeight: 720,
+    label: 'Light · smaller files',
+    maxWidth: 1920,
+    maxHeight: 1080,
     fps: 30,
     videoBitsPerSecond: 3_000_000,
     aacKbps: 160,
