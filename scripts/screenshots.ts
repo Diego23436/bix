@@ -10,8 +10,9 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 import { _electron } from 'playwright'
-import type { Page } from 'playwright'
+import type { ElectronApplication, Page } from 'playwright'
 
+import { IPC_EVENTS } from '../src/shared/ipc-channels.ts'
 import { upperCaseDriveLetter } from './drive-letter.ts'
 
 const root = upperCaseDriveLetter(process.cwd())
@@ -72,6 +73,50 @@ async function save(page: Page, name: string): Promise<void> {
   console.log(`saved ${name}.png`)
 }
 
+/** States of a recording, made up so that nothing is really recorded. */
+const BASE = {
+  elapsedMs: 768_000,
+  hasMic: true,
+  micMuted: false,
+  progress: 0,
+  saved: null,
+  notice: null,
+}
+const STATES = {
+  recording: { ...BASE, phase: 'recording' },
+  cancel: { ...BASE, phase: 'paused' },
+  saving: { ...BASE, phase: 'saving', progress: 0.64 },
+  saved: {
+    ...BASE,
+    phase: 'done',
+    saved: {
+      name: 'Bix Recording 2026-12-07 at 09.36.12.mp4',
+      durationMs: 1_634_000,
+      bytes: 1_240_000_000,
+    },
+  },
+  error: { ...BASE, phase: 'failed', notice: "Bix can't hear your system sound." },
+}
+
+async function recordingStates(page: Page, app: ElectronApplication, suffix: string) {
+  for (const [name, state] of Object.entries(STATES)) {
+    await page.reload()
+    await page.getByRole('radio', { name: 'Display 1' }).waitFor()
+    await app.evaluate(
+      ({ BrowserWindow }, [channel, payload]) => {
+        BrowserWindow.getAllWindows()[0]?.webContents.send(channel, payload)
+      },
+      [IPC_EVENTS.recStateChanged, state] as const,
+    )
+
+    if (name === 'cancel') {
+      await page.getByRole('button', { name: 'Cancel recording' }).click()
+    }
+
+    await save(page, `record-${name}-${suffix}`)
+  }
+}
+
 build()
 mkdirSync(folder, { recursive: true })
 
@@ -114,6 +159,11 @@ try {
       await page.mouse.move(0, 0)
       await page.evaluate('document.activeElement.blur()')
       await save(page, `record-window-${suffix}`)
+
+      if (size === sizes[0]) {
+        await page.getByRole('radio', { name: 'Screen', exact: true }).click()
+        await recordingStates(page, app, suffix)
+      }
 
       for (const part of ['controls', 'feedback', 'overlays']) {
         await page.goto(`${galleryUrl}#${part}`)
