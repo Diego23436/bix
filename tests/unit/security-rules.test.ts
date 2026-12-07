@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isAllowedRequest, isAppPage } from '../../src/main/security/rules'
+import { isAllowedPermission, isAllowedRequest, isAppPage } from '../../src/main/security/rules'
 
 const devServer = 'http://localhost:5173'
 const rendererRoot = 'file:///C:/Program%20Files/Bix/out/renderer'
@@ -53,5 +53,30 @@ describe('isAppPage', () => {
   it('accepts the dev server during development only', () => {
     expect(isAppPage(`${devServer}/home/index.html`, rendererRoot, devServer)).toBe(true)
     expect(isAppPage(`${devServer}/home/index.html`, rendererRoot, undefined)).toBe(false)
+  })
+})
+
+describe('isAllowedPermission', () => {
+  const ask = (permission: string, mediaTypes: string[], fromAppPage = true): boolean =>
+    isAllowedPermission({ permission, mediaTypes, fromAppPage })
+
+  it('lets Bix capture the screen and the microphone', () => {
+    expect(ask('display-capture', [])).toBe(true)
+    expect(ask('media', ['audio'])).toBe(true)
+  })
+
+  it.each([
+    ['the camera', 'media', ['video']],
+    ['camera and microphone together', 'media', ['audio', 'video']],
+    ['unnamed media', 'media', []],
+    ['notifications', 'notifications', []],
+    ['the location', 'geolocation', []],
+  ])('refuses %s', (_name, permission, mediaTypes) => {
+    expect(ask(permission, mediaTypes)).toBe(false)
+  })
+
+  it('refuses every other page', () => {
+    expect(ask('display-capture', [], false)).toBe(false)
+    expect(ask('media', ['audio'], false)).toBe(false)
   })
 })

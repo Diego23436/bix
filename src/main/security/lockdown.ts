@@ -1,23 +1,38 @@
 import { app, session } from 'electron'
 
-import { isAllowedRequest } from './rules'
+import { isAllowedPermission, isAllowedRequest } from './rules'
 
 /**
  * Applies the security baseline to every window. Call it once, after the app
  * is ready and before the first window opens.
  */
-export function lockDownApp(devServerUrl: string | undefined): void {
+export function lockDownApp(
+  devServerUrl: string | undefined,
+  isAppUrl: (url: string) => boolean,
+): void {
   const defaultSession = session.defaultSession
 
   defaultSession.webRequest.onBeforeRequest((details, callback) => {
     callback({ cancel: !isAllowedRequest(details.url, devServerUrl) })
   })
 
-  // No permission is granted yet. The capture tickets allow what they need.
-  defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => {
-    callback(false)
+  // Only what recording needs, and only for the app's own pages.
+  defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
+    callback(
+      isAllowedPermission({
+        permission,
+        mediaTypes: 'mediaTypes' in details ? (details.mediaTypes ?? []) : [],
+        fromAppPage: isAppUrl(details.requestingUrl),
+      }),
+    )
   })
-  defaultSession.setPermissionCheckHandler(() => false)
+  defaultSession.setPermissionCheckHandler((contents, permission, _origin, details) =>
+    isAllowedPermission({
+      permission,
+      mediaTypes: details.mediaType ? [details.mediaType] : [],
+      fromAppPage: isAppUrl(details.requestingUrl ?? contents?.getURL() ?? ''),
+    }),
+  )
 
   // The spell checker can download dictionaries from the network.
   defaultSession.setSpellCheckerEnabled(false)

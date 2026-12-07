@@ -50,8 +50,13 @@ export default defineConfig({
   },
   preload: {
     build: {
+      // A sandboxed preload cannot load a second file, so each is built whole.
+      isolatedEntries: true,
       rolldownOptions: {
-        input: resolve(__dirname, 'src/preload/index.ts'),
+        input: {
+          index: resolve(__dirname, 'src/preload/index.ts'),
+          recorder: resolve(__dirname, 'src/preload/recorder.ts'),
+        },
       },
     },
   },

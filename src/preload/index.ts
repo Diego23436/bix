@@ -11,9 +11,35 @@ import { IPC_CHANNELS, IPC_EVENTS } from '../shared/ipc-channels'
 const invoke = <T>(channel: string, ...payload: unknown[]): Promise<T> =>
   ipcRenderer.invoke(channel, ...payload) as Promise<T>
 
+/** The page gets the value only, never the Electron event. */
+function listen(channel: string, listener: (value: never) => void): () => void {
+  const forward = (_event: IpcRendererEvent, value: unknown): void => {
+    listener(value as never)
+  }
+
+  ipcRenderer.on(channel, forward)
+
+  return () => {
+    ipcRenderer.removeListener(channel, forward)
+  }
+}
+
 const bridge: BixBridge = {
   app: {
     getVersion: () => invoke(IPC_CHANNELS.appVersion),
+  },
+  recording: {
+    start: (config) => invoke(IPC_CHANNELS.recStart, config),
+    pause: () => invoke(IPC_CHANNELS.recPause),
+    resume: () => invoke(IPC_CHANNELS.recResume),
+    stop: () => invoke(IPC_CHANNELS.recStop),
+    cancel: () => invoke(IPC_CHANNELS.recCancel),
+    setMicMuted: (muted) => invoke(IPC_CHANNELS.recMicMuted, muted),
+    state: () => invoke(IPC_CHANNELS.recState),
+    open: () => invoke(IPC_CHANNELS.recOpen),
+    reveal: () => invoke(IPC_CHANNELS.recReveal),
+    onState: (listener) => listen(IPC_EVENTS.recStateChanged, listener),
+    onLevels: (listener) => listen(IPC_EVENTS.audioLevels, listener),
   },
   sources: {
     list: (kind) => invoke(IPC_CHANNELS.sourcesList, kind),
@@ -27,18 +53,7 @@ const bridge: BixBridge = {
     toggleMaximize: () => invoke(IPC_CHANNELS.windowToggleMaximize),
     close: () => invoke(IPC_CHANNELS.windowClose),
     isMaximized: () => invoke(IPC_CHANNELS.windowIsMaximized),
-    onMaximizedChange: (listener) => {
-      // The page gets the value only, never the Electron event.
-      const forward = (_event: IpcRendererEvent, maximized: boolean): void => {
-        listener(maximized)
-      }
-
-      ipcRenderer.on(IPC_EVENTS.windowMaximizedChanged, forward)
-
-      return () => {
-        ipcRenderer.removeListener(IPC_EVENTS.windowMaximizedChanged, forward)
-      }
-    },
+    onMaximizedChange: (listener) => listen(IPC_EVENTS.windowMaximizedChanged, listener),
   },
 }
 

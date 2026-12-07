@@ -1,8 +1,9 @@
-import { app, BrowserWindow, ipcMain, nativeTheme } from 'electron'
+import { app, BrowserWindow, ipcMain, nativeTheme, shell } from 'electron'
 import type { IpcMainInvokeEvent } from 'electron'
 
 import type { CaptureSource, IpcChannel, IpcPayload, IpcResult, SourceKind } from '../../shared/ipc'
-import { IPC_CHANNELS } from '../../shared/ipc-channels'
+import { IPC_CHANNELS, IPC_EVENTS } from '../../shared/ipc-channels'
+import type { RecordingService } from '../recording/service'
 import type { ThemeStore } from '../theme-store'
 import { createHandler } from './handler'
 
@@ -10,10 +11,18 @@ type Dependencies = {
   isTrustedUrl: (url: string) => boolean
   themeStore: ThemeStore
   listSources: (kind: SourceKind) => Promise<CaptureSource[]>
+  recording: RecordingService
+  homeWindow: () => BrowserWindow | null
 }
 
 /** Connects every channel of the contract to its handler. */
-export function registerIpcHandlers({ isTrustedUrl, themeStore, listSources }: Dependencies): void {
+export function registerIpcHandlers({
+  isTrustedUrl,
+  themeStore,
+  listSources,
+  recording,
+  homeWindow,
+}: Dependencies): void {
   const handle = <C extends IpcChannel>(
     channel: C,
     run: (
@@ -23,6 +32,84 @@ export function registerIpcHandlers({ isTrustedUrl, themeStore, listSources }: D
   ): void => {
     ipcMain.handle(channel, createHandler(channel, run, isTrustedUrl))
   }
+
+  /** A channel that only the hidden recorder window may use. */
+  const fromRecorder = <C extends IpcChannel>(
+    channel: C,
+    run: (payload: IpcPayload<C>) => IpcResult<C> | Promise<IpcResult<C>>,
+  ): void => {
+    const check = createHandler(channel, run, isTrustedUrl)
+
+    ipcMain.handle(channel, (event, payload) => {
+      if (!recording.isRecorder(event.sender.id)) {
+        throw new Error(`Refused ${channel}: not the recorder`)
+      }
+
+      return check(event, payload)
+    })
+  }
+
+  const { controller } = recording
+
+  handle(IPC_CHANNELS.recStart, async (config) => {
+    await controller.start(config)
+    return undefined
+  })
+  handle(IPC_CHANNELS.recPause, async () => {
+    await controller.pause()
+    return undefined
+  })
+  handle(IPC_CHANNELS.recResume, async () => {
+    await controller.resume()
+    return undefined
+  })
+  handle(IPC_CHANNELS.recStop, async () => {
+    await controller.stop()
+    return undefined
+  })
+  handle(IPC_CHANNELS.recCancel, async () => {
+    await controller.cancel()
+    return undefined
+  })
+  handle(IPC_CHANNELS.recMicMuted, async (muted) => {
+    await controller.setMicMuted(muted)
+    return undefined
+  })
+  handle(IPC_CHANNELS.recState, () => controller.state())
+
+  // The page never names a file: only the last saved video can be opened.
+  handle(IPC_CHANNELS.recOpen, async () => {
+    const path = controller.savedPath()
+
+    if (path !== null) {
+      await shell.openPath(path)
+    }
+
+    return undefined
+  })
+  handle(IPC_CHANNELS.recReveal, () => {
+    const path = controller.savedPath()
+
+    if (path !== null) {
+      shell.showItemInFolder(path)
+    }
+
+    return undefined
+  })
+
+  fromRecorder(IPC_CHANNELS.recorderChunk, async ({ stream, sequence, data }) => {
+    await controller.chunk(stream, sequence, data)
+    return undefined
+  })
+  fromRecorder(IPC_CHANNELS.recorderLevels, (levels) => {
+    homeWindow()?.webContents.send(IPC_EVENTS.audioLevels, levels)
+    return undefined
+  })
+  fromRecorder(IPC_CHANNELS.recorderProblem, (message) => {
+    // Not awaited: saving waits for the recorder, which is waiting for this answer.
+    void controller.problem(message)
+    return undefined
+  })
 
   const windowOf = (event: IpcMainInvokeEvent) => BrowserWindow.fromWebContents(event.sender)
 

@@ -4,6 +4,19 @@
  */
 export const IPC_CHANNELS = {
   appVersion: 'app:version',
+  recStart: 'rec:start',
+  recPause: 'rec:pause',
+  recResume: 'rec:resume',
+  recStop: 'rec:stop',
+  recCancel: 'rec:cancel',
+  recMicMuted: 'rec:mic-muted',
+  recState: 'rec:state',
+  recOpen: 'rec:open',
+  recReveal: 'rec:reveal',
+  // Only the hidden recorder window may use these.
+  recorderChunk: 'recorder:chunk',
+  recorderLevels: 'recorder:levels',
+  recorderProblem: 'recorder:problem',
   sourcesList: 'sources:list',
   themeGet: 'theme:get',
   themeSet: 'theme:set',
@@ -16,4 +29,6 @@ export const IPC_CHANNELS = {
 /** Messages that the main process sends to a page on its own. */
 export const IPC_EVENTS = {
   windowMaximizedChanged: 'window:maximized-changed',
+  recStateChanged: 'rec:state-changed',
+  audioLevels: 'audio:levels',
 } as const
