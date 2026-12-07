@@ -29,6 +29,30 @@ export function isAllowedRequest(url: string, devServerUrl: string | undefined):
   )
 }
 
+type PermissionRequest = {
+  permission: string
+  /** What a "media" request wants. */
+  mediaTypes: readonly string[]
+  fromAppPage: boolean
+}
+
+/** Bix's own pages may capture the screen and sound. The camera is T19. */
+export function isAllowedPermission({
+  permission,
+  mediaTypes,
+  fromAppPage,
+}: PermissionRequest): boolean {
+  if (!fromAppPage) {
+    return false
+  }
+
+  if (permission === 'display-capture') {
+    return true
+  }
+
+  return permission === 'media' && mediaTypes.length > 0 && mediaTypes.every((t) => t === 'audio')
+}
+
 const upperCaseDrive = (url: string): string =>
   url.replace(/^file:\/\/\/[a-z](?=:)/, (start) => `file:///${start.slice(-1).toUpperCase()}`)
 

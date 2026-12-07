@@ -6,6 +6,7 @@
 import { z } from 'zod'
 
 import { IPC_CHANNELS } from './ipc-channels'
+import { PHASES, PRESET_NAMES, STREAMS } from './recording'
 import { THEME_PREFERENCES } from './theme'
 
 const nothing = z.undefined()
@@ -28,7 +29,63 @@ const captureSource = z.object({
 export type SourceKind = z.infer<typeof sourceKind>
 export type CaptureSource = z.infer<typeof captureSource>
 
+const soundSetting = z.object({ enabled: z.boolean(), gain: z.number().min(0).max(2) })
+
+const recordingConfig = z.object({
+  sourceId: z.string().regex(/^(screen|window):/),
+  preset: z.enum(PRESET_NAMES),
+  audio: z.object({
+    system: soundSetting,
+    mic: soundSetting.extend({ deviceId: z.string().optional() }),
+  }),
+})
+
+const recordingState = z.object({
+  phase: z.enum(PHASES),
+  elapsedMs: z.number().nonnegative(),
+  hasMic: z.boolean(),
+  micMuted: z.boolean(),
+  /** How much of the saving is done, from 0 to 1. */
+  progress: z.number().min(0).max(1),
+  saved: z.object({ name: z.string(), durationMs: z.number(), bytes: z.number() }).nullable(),
+  /** Why something went wrong, in words for the user. */
+  notice: z.string().nullable(),
+})
+
+const level = z.number().min(0).max(1)
+const levels = z.object({ mic: level, system: level })
+
+/** What the recorder window reports after it has started. */
+export const recorderStarted = z.object({
+  mimeType: z.string().startsWith('video/'),
+  /** How long the video encoder took to wake up. */
+  readyMs: z.number().min(0),
+})
+
+export type RecordingConfig = z.infer<typeof recordingConfig>
+export type RecordingState = z.infer<typeof recordingState>
+export type Levels = z.infer<typeof levels>
+
 export const ipcContract = {
+  [IPC_CHANNELS.recStart]: { payload: recordingConfig, result: nothing },
+  [IPC_CHANNELS.recPause]: { payload: nothing, result: nothing },
+  [IPC_CHANNELS.recResume]: { payload: nothing, result: nothing },
+  [IPC_CHANNELS.recStop]: { payload: nothing, result: nothing },
+  [IPC_CHANNELS.recCancel]: { payload: nothing, result: nothing },
+  [IPC_CHANNELS.recMicMuted]: { payload: z.boolean(), result: nothing },
+  [IPC_CHANNELS.recState]: { payload: nothing, result: recordingState },
+  [IPC_CHANNELS.recOpen]: { payload: nothing, result: nothing },
+  [IPC_CHANNELS.recReveal]: { payload: nothing, result: nothing },
+  [IPC_CHANNELS.recorderChunk]: {
+    payload: z.object({
+      stream: z.enum(STREAMS),
+      sequence: z.number().int().nonnegative(),
+      data: z.instanceof(Uint8Array),
+    }),
+    result: nothing,
+  },
+  [IPC_CHANNELS.recorderLevels]: { payload: levels, result: nothing },
+  [IPC_CHANNELS.recorderProblem]: { payload: z.string().max(500), result: nothing },
   [IPC_CHANNELS.appVersion]: {
     payload: nothing,
     result: z.string().regex(/^\d+\.\d+\.\d+(-[\w.]+)?$/),
