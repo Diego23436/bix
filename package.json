@@ -12,8 +12,12 @@
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
-    "typecheck": "tsc --noEmit -p tsconfig.node.json --composite false && tsc --noEmit -p tsconfig.web.json --composite false",
-    "test": "vitest run"
+    "check": "npm run lint && npm run typecheck && npm test",
+    "lint": "eslint . && prettier --check . && node scripts/check-text-files.ts",
+    "format": "prettier --write .",
+    "typecheck": "node node_modules/@typescript/native/bin/tsc --noEmit -p tsconfig.node.json --composite false && node node_modules/@typescript/native/bin/tsc --noEmit -p tsconfig.web.json --composite false",
+    "test": "node scripts/run-tests.ts run",
+    "prepare": "husky"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.0",
@@ -21,16 +25,35 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "@eslint/js": "10.0.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "24.19.4",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "@typescript/native": "npm:typescript@7.0.2",
     "@vitejs/plugin-react": "6.3.1",
     "electron": "45.6.1",
     "electron-vite": "6.0.0",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.0",
+    "husky": "9.1.7",
+    "lint-staged": "17.7.0",
+    "prettier": "3.10.2",
     "tailwindcss": "4.3.5",
-    "typescript": "7.0.2",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "typescript-eslint": "8.74.0",
     "vite": "8.4.1",
     "vitest": "5.1.2"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,mts,mjs}": [
+      "node node_modules/eslint/bin/eslint.js --fix",
+      "node node_modules/prettier/bin/prettier.cjs --write"
+    ],
+    "*.{json,css,html,md,yml,yaml}": "node node_modules/prettier/bin/prettier.cjs --write"
   }
 }
