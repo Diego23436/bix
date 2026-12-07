@@ -165,6 +165,7 @@ describe('reportText', () => {
     sync: { firstMs: 60, lastMs: 70, driftMs: 10 },
     soundFileErrorMs: 3,
     framesPerSecond: 29.9,
+    captureLimit: { before: 30, after: 29.8 },
   }
   const row = (text: string, id: string) => text.split('\n').find((line) => line.includes(id)) ?? ''
 
@@ -193,6 +194,16 @@ describe('reportText', () => {
 
     expect(row(text, 'NFR-05')).toContain('PASS')
     expect(text).toContain('VP9')
+  })
+
+  it('compares the recording with what this computer can capture', () => {
+    const near = reportText({ ...result, framesPerSecond: 28.1 })
+    const far = reportText({ ...result, framesPerSecond: 26 })
+
+    expect(row(near, 'Lost against')).toContain('capture only 29.9 fps (30.0 before, 29.8 after)')
+    expect(row(near, 'Lost against')).toContain('recording 28.1 fps, 1.8 fps lost')
+    expect(row(near, 'Lost against')).toContain('PASS')
+    expect(row(far, 'Lost against')).toContain('FAIL')
   })
 
   it('says so when the flashes were not seen', () => {

@@ -12,7 +12,7 @@
  * The recording holds what the microphone heard, so it is deleted at the end.
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs'
 import { statfs, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { cpus, release, tmpdir, totalmem } from 'node:os'
@@ -26,6 +26,7 @@ import type { ElectronApplication, Page } from 'playwright'
 import type { BixBridge } from '../src/shared/bridge.ts'
 import { PRESETS } from '../src/shared/recording.ts'
 import { upperCaseDriveLetter } from './drive-letter.ts'
+import { removeFolder } from './soak/remove-folder.ts'
 import {
   beepTimes,
   captureText,
@@ -176,17 +177,33 @@ function countFrames(page: Page, fps: number, seconds: number): Promise<number[]
   })()`)
 }
 
+/** Gets Bix ready to count pictures, or puts it back as it was. */
+async function setMeasuring(app: ElectronApplication, page: Page, on: boolean): Promise<void> {
+  // Previews on the Record page would capture the screen too.
+  await page.getByRole('button', { name: on ? 'Library' : 'Record', exact: true }).click()
+  // The test window covers Bix, which must not slow down for that.
+  await app.evaluate(({ BrowserWindow }, throttled) => {
+    BrowserWindow.getAllWindows().forEach((open) => {
+      open.webContents.setBackgroundThrottling(throttled)
+    })
+  }, !on)
+  await sleep(2000)
+}
+
+/** Pictures per second the computer captures when nothing is recorded. */
+async function captureLimit(app: ElectronApplication, page: Page): Promise<number> {
+  const seconds = Math.min(Math.round(minutes * 60), 60)
+  console.log(`Measuring the capture limit for ${seconds} s. Do not use the computer.`)
+  await setMeasuring(app, page, true)
+  const { perSecond } = frameRate(await countFrames(page, PRESETS[preset].fps, seconds))
+  await setMeasuring(app, page, false)
+
+  return perSecond
+}
+
 /** What the computer can capture when nothing is recorded. */
 async function captureOnly(app: ElectronApplication, page: Page): Promise<void> {
-  // Previews would capture the screen too.
-  await page.getByRole('button', { name: 'Library' }).click()
-  // The test window covers Bix, which must not slow down for that.
-  await app.evaluate(({ BrowserWindow }) => {
-    BrowserWindow.getAllWindows().forEach((open) => {
-      open.webContents.setBackgroundThrottling(false)
-    })
-  })
-  await sleep(2000)
+  await setMeasuring(app, page, true)
 
   const seconds = Math.round(minutes * 60)
   const target = PRESETS[preset].fps
@@ -257,15 +274,32 @@ const pattern = spawn(
     },
   },
 )
-pattern.on('error', (error) => {
+pattern.once('error', (error) => {
   console.error(`The test window could not start: ${error.message}`)
 })
 
-/** Windows may hold the folder a moment longer. That must not hide a result. */
-function removeWork(): void {
-  try {
-    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 })
-  } catch {
+/** Ends the test window with all its processes, so that its files are free. */
+async function endPattern(): Promise<void> {
+  if (pattern.exitCode !== null || pattern.pid === undefined) {
+    return
+  }
+
+  const ended = new Promise((resolve) => pattern.once('exit', resolve))
+
+  if (process.platform === 'win32') {
+    spawnSync('taskkill', ['/pid', String(pattern.pid), '/t', '/f'], { stdio: 'ignore' })
+  } else {
+    pattern.kill()
+  }
+
+  await ended
+}
+
+/** A folder that stays must not hide a result. */
+async function removeWork(): Promise<void> {
+  await endPattern()
+
+  if (!(await removeFolder(work))) {
     console.warn(`Could not delete the temporary folder. Delete it yourself: ${work}`)
   }
 }
@@ -284,6 +318,8 @@ const engine: number[] = []
 let startSeconds: number
 let stopSeconds: number
 let clockSeconds: number
+let limitBefore: number
+let limitAfter: number
 
 try {
   const app = await _electron.launch({
@@ -310,8 +346,7 @@ try {
     if (values['capture-only']) {
       await captureOnly(app, page)
       await app.close()
-      pattern.kill()
-      removeWork()
+      await removeWork()
       process.exit(0)
     }
 
@@ -325,6 +360,7 @@ try {
       }
     }
 
+    limitBefore = await captureLimit(app, page)
     const sound = { enabled: withSound, gain: 1 }
     const clicked = Date.now()
     await page.evaluate((config) => window.bix.recording.start(config), {
@@ -394,9 +430,11 @@ try {
     if (done.phase !== 'done') {
       throw new Error(`Bix could not save: ${done.notice ?? done.phase}`)
     }
+
+    limitAfter = await captureLimit(app, page)
   } finally {
     await app.close()
-    pattern.kill()
+    await endPattern()
   }
 
   console.log('Checking the saved video. This takes a few minutes.')
@@ -495,6 +533,7 @@ try {
     sync,
     soundFileErrorMs,
     framesPerSecond: times.length / Number(duration),
+    captureLimit: { before: limitBefore, after: limitAfter },
   }
   const folder = join(
     root,
@@ -517,6 +556,5 @@ try {
   await writeFile(join(folder, 'soak_report.md'), report)
   console.log(`\n${report}\nSaved in ${folder}`)
 } finally {
-  pattern.kill()
-  removeWork()
+  await removeWork()
 }
