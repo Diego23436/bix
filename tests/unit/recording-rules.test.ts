@@ -6,7 +6,8 @@ import { finaliseModeOf, pickMimeType, PRESETS } from '../../src/shared/recordin
 
 describe('quality presets (SRS 5.2)', () => {
   it.each([
-    ['light', 1280, 720, 30, 3, 160],
+    // Light keeps up to 1080p: shrinking to 720p cost frames.
+    ['light', 1920, 1080, 30, 3, 160],
     ['standard', 1920, 1080, 30, 6, 192],
     ['smooth', 1920, 1080, 60, 10, 192],
     ['native', 2560, 1440, 30, 10, 192],
