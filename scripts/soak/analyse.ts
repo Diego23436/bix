@@ -82,6 +82,19 @@ export function droppedShare(frames: number, seconds: number, fps: number): numb
   return Math.max(1 - frames / (seconds * fps), 0)
 }
 
+/** `times` are the times of the pictures, in microseconds. */
+export function frameRate(times: number[]): { perSecond: number; longestGapMs: number } {
+  const length = ((times.at(-1) ?? 0) - (times[0] ?? 0)) / 1e6
+
+  if (length <= 0) {
+    return { perSecond: 0, longestGapMs: 0 }
+  }
+
+  const gap = times.reduce((most, time, i) => Math.max(most, time - (times[i - 1] ?? time)), 0)
+
+  return { perSecond: (times.length - 1) / length, longestGapMs: gap / 1000 }
+}
+
 type MemorySample = { seconds: number; memoryKb: number }
 
 /** From the second minute to the last minute, or null for a short run. */
@@ -138,12 +151,43 @@ export type SoakResult = {
   memoryGrowthMb: number | null
   sync: { firstMs: number; lastMs: number; driftMs: number } | null
   soundFileErrorMs: number | null
+  framesPerSecond: number
 }
 
 const verdict = (passed: boolean): string => (passed ? 'PASS' : 'FAIL')
 const number = (value: number, digits = 0): string => value.toFixed(digits)
 const apart = (ms: number): string =>
   `sound ${ms < 0 ? 'before' : 'after'} picture: ${number(Math.abs(ms))} ms`
+
+export type CaptureResult = {
+  date: string
+  computer: string
+  power: string
+  preset: string
+  seconds: number
+  /** One line for each frame rate that was asked for. */
+  asked: { fps: number; perSecond: number; longestGapMs: number }[]
+}
+
+export function captureText(result: CaptureResult): string {
+  return [
+    `# Capture only: ${result.preset}, nothing is recorded`,
+    '',
+    `- Date: ${result.date}`,
+    `- Computer: ${result.computer}`,
+    `- Power: ${result.power}`,
+    `- Length of the first measure: ${result.seconds} s`,
+    '',
+    '| Asked for (fps) | Delivered (fps) | Missing | Longest gap |',
+    '| --- | --- | --- | --- |',
+    ...result.asked.map(({ fps, perSecond, longestGapMs }) => {
+      const missing = number(droppedShare(perSecond, 1, fps) * 100, 2)
+
+      return `| ${fps} | ${number(perSecond, 1)} | ${missing} % | ${number(longestGapMs)} ms |`
+    }),
+    '',
+  ].join('\n')
+}
 
 export function reportText(result: SoakResult): string {
   const encoder = /h264|avc/i.test(result.mimeType)
@@ -171,7 +215,9 @@ export function reportText(result: SoakResult): string {
       'NFR-03 Sound and picture < 80 ms apart',
       sync
         ? `at the start ${apart(sync.firstMs)}; at the end ${apart(sync.lastMs)}; drift ${number(sync.driftMs)} ms`
-        : 'no sound in this run',
+        : result.withSound
+          ? 'no flash matched a beep: was the test window covered or minimised?'
+          : 'no sound in this run',
       sync
         ? verdict([sync.firstMs, sync.lastMs, sync.driftMs].every((ms) => Math.abs(ms) < 80))
         : 'not tested',
@@ -206,6 +252,7 @@ export function reportText(result: SoakResult): string {
     `- Power: ${result.power}`,
     `- Encoder: **${encoder}** (${result.mimeType}); ${engine}`,
     `- File: ${result.size}, ${number(result.durationSeconds, 1)} s, ${number(result.megabytes)} MB`,
+    `- Pictures in the file: ${number(result.framesPerSecond, 1)} frames per second`,
     ...(result.soundFileErrorMs === null
       ? []
       : [`- Separate sound file against the video: ${number(result.soundFileErrorMs)} ms off`]),

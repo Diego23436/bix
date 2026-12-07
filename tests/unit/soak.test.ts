@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest'
 import {
   beepTimes,
   cpuPercent,
+  captureText,
   droppedShare,
   flashTimes,
+  frameRate,
   matchedOffsets,
   median,
   memoryGrowthMb,
@@ -107,6 +109,39 @@ describe('cpuPercent (NFR-05)', () => {
   })
 })
 
+describe('frameRate', () => {
+  it('counts pictures per second and the longest wait', () => {
+    // Microseconds, as video frames give them.
+    const rate = frameRate([0, 100_000, 200_000, 500_000])
+
+    expect(rate.perSecond).toBeCloseTo(6)
+    expect(rate.longestGapMs).toBeCloseTo(300)
+  })
+
+  it('is zero without two pictures', () => {
+    expect(frameRate([5])).toEqual({ perSecond: 0, longestGapMs: 0 })
+  })
+})
+
+describe('captureText', () => {
+  it('shows what the computer can capture without recording', () => {
+    const text = captureText({
+      date: '1/1/2026',
+      computer: 'test',
+      power: 'charger',
+      preset: 'standard',
+      seconds: 120,
+      asked: [
+        { fps: 30, perSecond: 27, longestGapMs: 99 },
+        { fps: 60, perSecond: 41, longestGapMs: 80 },
+      ],
+    })
+
+    expect(text).toContain('| 30 | 27.0 | 10.00 % | 99 ms |')
+    expect(text).toContain('| 60 | 41.0 | 31.67 % | 80 ms |')
+  })
+})
+
 describe('reportText', () => {
   const result: SoakResult = {
     minutes: 30,
@@ -129,6 +164,7 @@ describe('reportText', () => {
     memoryGrowthMb: 12,
     sync: { firstMs: 60, lastMs: 70, driftMs: 10 },
     soundFileErrorMs: 3,
+    framesPerSecond: 29.9,
   }
   const row = (text: string, id: string) => text.split('\n').find((line) => line.includes(id)) ?? ''
 
@@ -136,6 +172,7 @@ describe('reportText', () => {
     const text = reportText(result)
 
     expect(text).toContain('H.264')
+    expect(text).toContain('29.9 frames per second')
     expect(row(text, 'NFR-02')).toContain('PASS')
     expect(row(text, 'NFR-03')).toContain('PASS')
     expect(row(text, 'NFR-04')).toContain('PASS')
@@ -156,6 +193,12 @@ describe('reportText', () => {
 
     expect(row(text, 'NFR-05')).toContain('PASS')
     expect(text).toContain('VP9')
+  })
+
+  it('says so when the flashes were not seen', () => {
+    const text = reportText({ ...result, sync: null })
+
+    expect(row(text, 'NFR-03')).toContain('was the test window covered or minimised?')
   })
 
   it('does not claim what a run did not measure', () => {
