@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, nativeTheme } from 'electron'
 import type { IpcMainInvokeEvent } from 'electron'
 
-import type { IpcChannel, IpcPayload, IpcResult } from '../../shared/ipc'
+import type { CaptureSource, IpcChannel, IpcPayload, IpcResult, SourceKind } from '../../shared/ipc'
 import { IPC_CHANNELS } from '../../shared/ipc-channels'
 import type { ThemeStore } from '../theme-store'
 import { createHandler } from './handler'
@@ -9,10 +9,11 @@ import { createHandler } from './handler'
 type Dependencies = {
   isTrustedUrl: (url: string) => boolean
   themeStore: ThemeStore
+  listSources: (kind: SourceKind) => Promise<CaptureSource[]>
 }
 
 /** Connects every channel of the contract to its handler. */
-export function registerIpcHandlers({ isTrustedUrl, themeStore }: Dependencies): void {
+export function registerIpcHandlers({ isTrustedUrl, themeStore, listSources }: Dependencies): void {
   const handle = <C extends IpcChannel>(
     channel: C,
     run: (
@@ -26,6 +27,8 @@ export function registerIpcHandlers({ isTrustedUrl, themeStore }: Dependencies):
   const windowOf = (event: IpcMainInvokeEvent) => BrowserWindow.fromWebContents(event.sender)
 
   handle(IPC_CHANNELS.appVersion, () => app.getVersion())
+
+  handle(IPC_CHANNELS.sourcesList, (kind) => listSources(kind))
 
   handle(IPC_CHANNELS.themeGet, () => themeStore.read())
   handle(IPC_CHANNELS.themeSet, (theme) => {
