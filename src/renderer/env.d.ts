@@ -7,6 +7,21 @@ declare global {
     videoKeyFrameIntervalDuration?: number
   }
 
+  /** Frames of a video track, one by one. Chrome only. */
+  class MediaStreamTrackProcessor {
+    constructor(options: { track: MediaStreamTrack })
+    readonly readable: ReadableStream<VideoFrame>
+  }
+
+  /** A video track made of the frames written to it. Chrome only. */
+  interface MediaStreamTrackGenerator extends MediaStreamTrack {
+    readonly writable: WritableStream<VideoFrame>
+  }
+
+  var MediaStreamTrackGenerator: {
+    new (options: { kind: 'video' }): MediaStreamTrackGenerator
+  }
+
   interface Window {
     bix: BixBridge
     /** Only in the hidden recorder window. */

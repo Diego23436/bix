@@ -30,6 +30,7 @@ released for Linux.
 | [Tailwind CSS](https://github.com/tailwindlabs/tailwindcss)                 | MIT                                  |
 | [Zustand](https://github.com/pmndrs/zustand)                                | MIT                                  |
 | [Zod](https://github.com/colinhacks/zod)                                    | MIT                                  |
+| [Koffi](https://github.com/Koromix/koffi), to ask Windows where a window is | MIT                                  |
 | [Inter](https://github.com/rsms/inter) font                                 | SIL Open Font License 1.1            |
 | [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static)                | GPL-3.0-or-later                     |
 | [ffprobe-static](https://github.com/joshwnj/ffprobe-static)                 | MIT                                  |

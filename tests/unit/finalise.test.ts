@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { finaliseArgs } from '../../src/main/ffmpeg/commands'
-import { probe, runFfmpeg, startSoundEncoder } from '../../src/main/ffmpeg/run'
+import { findStart, probe, runFfmpeg, startSoundEncoder } from '../../src/main/ffmpeg/run'
 import { finalise } from '../../src/main/recording/finalise'
 import { recordingFileName, reserveFile } from '../../src/main/recording/names'
 import { createSession } from '../../src/main/recording/session'
@@ -171,7 +171,8 @@ async function recordedSession(
   return session
 }
 
-describe('finalise', () => {
+// Real FFmpeg runs: slow to start on a busy machine.
+describe('finalise', { timeout: 30_000 }, () => {
   const now = new Date(2026, 11, 7, 9, 5, 3)
 
   it.each([
@@ -246,6 +247,27 @@ describe('finalise', () => {
     // 70 ms after the start of the files, which are 1000 ms longer than the video.
     expect(manifest.streams.mic?.offsetMs).toBeGreaterThanOrEqual(-940)
     expect(manifest.streams.mic?.offsetMs).toBeLessThanOrEqual(-920)
+  })
+
+  it('keeps everything when the next key frame is far away', async () => {
+    const source = join(folder, 'sparse.mkv')
+    await runFfmpeg([
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc=size=160x90:rate=30:duration=8',
+      '-c:v',
+      'libx264',
+      '-g',
+      '180',
+      '-sc_threshold',
+      '0',
+      source,
+    ])
+
+    // Key frames at 0 and 6 s only.
+    expect((await findStart(source, 700)).trimMs).toBe(0)
+    expect((await findStart(source, 4500)).trimMs).toBe(6000)
   })
 
   it('keeps everything when there is no key frame to cut at', async () => {

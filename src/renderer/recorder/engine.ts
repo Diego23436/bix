@@ -3,12 +3,15 @@
  * sound, and one recorder for each sound alone. A chunk per second goes to
  * the main process, which writes it to disk.
  */
+import type { PictureArea } from '../../shared/area'
 import type { RecordingConfig } from '../../shared/ipc'
 import { KEY_FRAME_MS, OPUS_BITS_PER_SECOND, pickMimeType, PRESETS } from '../../shared/recording'
 import type { StreamName } from '../../shared/recording'
 import type { RecorderBridge } from '../../shared/recorder-bridge'
 import { firstTrack, openMicrophone, SYSTEM_SOUND } from '../audio/capture'
 import { createMixer } from '../audio/mixer'
+import { createCropper } from './crop'
+import type { Cropper } from './crop'
 
 const CHUNK_MS = 1000
 const LEVEL_MS = 66
@@ -30,6 +33,9 @@ export function createEngine(bridge: RecorderBridge) {
   const captured: MediaStreamTrack[] = []
   let meters: ReturnType<typeof setInterval> | undefined
   let broken = false
+  let cropper: Cropper | null = null
+  /** The screen being captured when only a part of it is recorded. */
+  let screen: { id: string; track: MediaStreamTrack; fps: number } | null = null
 
   const fail = (message: string): void => {
     if (!broken) {
@@ -79,6 +85,31 @@ export function createEngine(bridge: RecorderBridge) {
     outputs.push(output)
   }
 
+  const screenGone = (): void => {
+    fail('The screen or window you were recording is gone.')
+  }
+
+  /** The window moved to another screen: capture that one instead. */
+  const moveTo = async (displayId: string): Promise<void> => {
+    if (screen === null) {
+      return
+    }
+
+    const { track: old, fps } = screen
+    screen = { id: displayId, track: old, fps }
+    const next = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: { ideal: fps, max: fps } },
+      audio: false,
+    })
+    const track = firstTrack(next.getVideoTracks())
+    captured.push(track)
+    track.onended = screenGone
+    screen = { id: displayId, track, fps }
+    cropper?.setSource(track)
+    old.onended = null
+    old.stop()
+  }
+
   const eachRecorder = (action: (recorder: MediaRecorder) => void): void => {
     outputs.forEach(({ recorder }) => {
       action(recorder)
@@ -86,15 +117,17 @@ export function createEngine(bridge: RecorderBridge) {
   }
 
   return {
-    async start(config: RecordingConfig) {
+    async start(config: RecordingConfig, picture: PictureArea | null) {
       const preset = PRESETS[config.preset]
       const { system, mic } = config.audio
       const noSystemSound = "Bix can't hear your system sound."
       const display = await navigator.mediaDevices
         .getDisplayMedia({
           video: {
-            width: { max: preset.maxWidth },
-            height: { max: preset.maxHeight },
+            // A part of the screen is cut out of the full picture, then sized.
+            ...(picture
+              ? {}
+              : { width: { max: preset.maxWidth }, height: { max: preset.maxHeight } }),
             frameRate: { ideal: preset.fps, max: preset.fps },
           },
           audio: system.enabled ? SYSTEM_SOUND : false,
@@ -109,9 +142,17 @@ export function createEngine(bridge: RecorderBridge) {
         throw new Error(noSystemSound)
       }
       const video = firstTrack(display.getVideoTracks())
-      video.onended = () => {
-        fail('The screen or window you were recording is gone.')
+      video.onended = screenGone
+
+      if (picture) {
+        screen = { id: picture.displayId, track: video, fps: preset.fps }
+        cropper = createCropper(video, picture, {
+          width: preset.maxWidth,
+          height: preset.maxHeight,
+        })
       }
+
+      const shown = cropper?.track ?? video
 
       if (system.enabled) {
         mixer.add('system', firstTrack(display.getAudioTracks()), system.gain)
@@ -128,7 +169,7 @@ export function createEngine(bridge: RecorderBridge) {
         throw new Error('This computer has no video encoder that Bix can use.')
       }
 
-      record('video', new MediaStream(mixed ? [video, mixed] : [video]), {
+      record('video', new MediaStream(mixed ? [shown, mixed] : [shown]), {
         mimeType,
         videoBitsPerSecond: preset.videoBitsPerSecond,
         audioBitsPerSecond: OPUS_BITS_PER_SECOND,
@@ -162,6 +203,17 @@ export function createEngine(bridge: RecorderBridge) {
       }, LEVEL_MS)
 
       return { mimeType, readyMs }
+    },
+
+    setPicture(picture: PictureArea) {
+      cropper?.setPicture(picture)
+
+      if (screen && screen.id !== picture.displayId) {
+        moveTo(picture.displayId).catch((error: unknown) => {
+          console.error(error)
+          screenGone()
+        })
+      }
     },
 
     pause() {
@@ -198,6 +250,7 @@ export function createEngine(bridge: RecorderBridge) {
         ),
       )
       await Promise.all(outputs.map((output) => output.written))
+      cropper?.stop()
       captured.forEach((track) => {
         track.stop()
       })
