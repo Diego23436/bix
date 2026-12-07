@@ -24,7 +24,9 @@ npm install
 npm run dev
 ```
 
-Before a pull request, run `npm run check` (lint, type check and tests).
+Before a pull request, run `npm run check` (lint, type check and tests). After a
+change of the interface, run `npm run screenshots` and look at the pictures in
+`docs/screenshots/`.
 
 ## Author
 
