@@ -13,11 +13,19 @@ type ToastProps = {
   /** A second line, for example the length and size. */
   detail?: string
   actions?: ReactNode
+  picture?: ReactNode
   onDismiss: () => void
 }
 
 /** Leaves after 8 seconds. The countdown stops while the pointer or focus is on it. */
-export function Toast({ title, name, detail, actions, onDismiss }: ToastProps): React.JSX.Element {
+export function Toast({
+  title,
+  name,
+  detail,
+  actions,
+  picture,
+  onDismiss,
+}: ToastProps): React.JSX.Element {
   const [paused, setPaused] = useState(false)
   const remaining = useRef(LIFETIME)
 
@@ -52,11 +60,14 @@ export function Toast({ title, name, detail, actions, onDismiss }: ToastProps): 
       className="rise-in w-90 rounded-lg border border-border bg-surface-1 p-3 shadow-md"
     >
       <div className="flex items-start gap-2">
+        {picture}
         <div className="min-w-0 flex-1">
           <p className="m-0 text-body font-semibold">{title}</p>
           {name && (
             <p className="m-0 flex text-caption text-muted" title={name}>
-              <span className="truncate">{name.slice(0, -10)}</span>
+              <span className="overflow-hidden text-ellipsis whitespace-pre">
+                {name.slice(0, -10)}
+              </span>
               <span className="shrink-0 whitespace-pre">{name.slice(-10)}</span>
             </p>
           )}

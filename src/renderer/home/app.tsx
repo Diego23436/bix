@@ -1,11 +1,14 @@
 import { CircleDot, Film, Settings } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-import { EmptyState } from '../ui/empty-state'
 import { ICON } from '../ui/icon'
 import { Sidebar } from '../ui/sidebar'
 import { TitleBar } from '../ui/title-bar'
+import { FirstRun } from './first-run'
+import { LibraryPage } from './library/library-page'
 import { RecordPage } from './record/record-page'
+import { RecoveryDialog } from './recovery-dialog'
+import { SettingsPage } from './settings/settings-page'
 import { ThemeSwitch } from './theme-switch'
 
 type Page = 'record' | 'library' | 'settings'
@@ -21,6 +24,13 @@ export function App(): React.JSX.Element {
   const [page, setPage] = useState<Page>('record')
   const [version, setVersion] = useState('')
   const [maximized, setMaximized] = useState(false)
+  const [welcome, setWelcome] = useState(false)
+
+  useEffect(() => {
+    void window.bix.settings.get().then((settings) => {
+      setWelcome(!settings.firstRunDone)
+    })
+  }, [])
 
   useEffect(() => {
     const stop = window.bix.window.onMaximizedChange(setMaximized)
@@ -56,30 +66,24 @@ export function App(): React.JSX.Element {
         <main className="mr-2 mb-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-surface-1">
           {page === 'record' && <RecordPage />}
           {page === 'library' && (
-            <ComingPage title="Library" description="Your recordings will be listed here." />
+            <LibraryPage
+              onRecord={() => {
+                setPage('record')
+              }}
+            />
           )}
-          {page === 'settings' && (
-            <ComingPage title="Settings" description="Folder, quality and shortcuts." />
-          )}
+          {page === 'settings' && <SettingsPage />}
         </main>
       </div>
+      {welcome ? (
+        <FirstRun
+          onDone={() => {
+            setWelcome(false)
+          }}
+        />
+      ) : (
+        <RecoveryDialog />
+      )}
     </div>
-  )
-}
-
-function ComingPage({
-  title,
-  description,
-}: {
-  title: string
-  description: string
-}): React.JSX.Element {
-  return (
-    <>
-      <h1 className="m-0 p-6 text-title">{title}</h1>
-      <div className="flex flex-1 items-center justify-center pb-16">
-        <EmptyState title="Available soon" description={description} />
-      </div>
-    </>
   )
 }
