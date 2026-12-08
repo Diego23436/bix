@@ -4,6 +4,18 @@ All notable changes to Bix are written here.
 
 ## [Unreleased]
 
+## [1.0.0-rc.1]
+
+### Added
+
+- A Windows installer, with the terms of use and the Bix icon.
+- A short guide: how to install Bix.
+
+### Fixed
+
+- The long version number no longer breaks onto two lines.
+- Studio no longer shows a scroll bar when the whole video fits.
+
 ## [0.8.0]
 
 ### Added
