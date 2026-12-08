@@ -6,6 +6,7 @@
 import { z } from 'zod'
 
 import { IPC_CHANNELS } from './ipc-channels'
+import { projectSchema, sourceSchema, TRACKS } from './project/schema'
 import { PHASES, PRESET_NAMES, STREAMS } from './recording'
 import { HOTKEY_ACTIONS, regionSchema, settingsPatch, settingsSchema } from './settings'
 import { THEME_PREFERENCES } from './theme'
@@ -100,6 +101,29 @@ export type FileOutcome = z.infer<typeof fileOutcome>
 export type Unfinished = z.infer<typeof unfinished>
 export type About = z.infer<typeof about>
 
+const studioData = z.object({
+  source: sourceSchema,
+  project: projectSchema,
+  folder: z.string(),
+  /** Local addresses that only this window can use. */
+  media: z.object({
+    video: z.string(),
+    voice: z.string().nullable(),
+    system: z.string().nullable(),
+  }),
+})
+const strip = z.object({
+  image: picture,
+  count: z.number().int().positive(),
+  intervalMs: z.number().positive(),
+  columns: z.number().int().positive(),
+})
+export const EXPORT_SIZES = ['source', '1080p', '720p'] as const
+
+export type StudioData = z.infer<typeof studioData>
+export type StripInfo = z.infer<typeof strip>
+export type ExportChoice = (typeof EXPORT_SIZES)[number]
+
 /** A rectangle drawn on the region overlay, in the page's own pixels. */
 const drawnRect = z.object({
   x: z.number(),
@@ -166,6 +190,20 @@ export const ipcContract = {
   [IPC_CHANNELS.libraryPlay]: { payload: fileName, result: nothing },
   [IPC_CHANNELS.libraryReveal]: { payload: fileName, result: nothing },
   [IPC_CHANNELS.libraryCopyPath]: { payload: fileName, result: nothing },
+  [IPC_CHANNELS.studioOpen]: { payload: fileName, result: nothing },
+  [IPC_CHANNELS.studioLoad]: { payload: nothing, result: studioData },
+  [IPC_CHANNELS.studioSave]: { payload: projectSchema, result: nothing },
+  [IPC_CHANNELS.studioStrip]: { payload: nothing, result: strip },
+  [IPC_CHANNELS.studioPeaks]: {
+    payload: z.enum(TRACKS),
+    result: z.array(z.number().int().min(0).max(255)),
+  },
+  [IPC_CHANNELS.studioExport]: {
+    payload: z.object({ project: projectSchema, size: z.enum(EXPORT_SIZES) }),
+    result: fileOutcome,
+  },
+  [IPC_CHANNELS.studioCancelExport]: { payload: nothing, result: nothing },
+  [IPC_CHANNELS.studioShowExport]: { payload: z.enum(['play', 'folder']), result: nothing },
   [IPC_CHANNELS.recoveryList]: { payload: nothing, result: z.array(unfinished) },
   [IPC_CHANNELS.recoveryRepair]: { payload: sessionId, result: fileOutcome },
   [IPC_CHANNELS.recoveryDiscard]: { payload: sessionId, result: nothing },

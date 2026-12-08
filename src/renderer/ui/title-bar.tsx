@@ -5,6 +5,7 @@ import { LogoMark } from './logo'
 
 type TitleBarProps = {
   maximized: boolean
+  title?: string
   onMinimize: () => void
   onToggleMaximize: () => void
   onClose: () => void
@@ -16,6 +17,7 @@ type TitleBarProps = {
  */
 export function TitleBar({
   maximized,
+  title = 'Bix',
   onMinimize,
   onToggleMaximize,
   onClose,
@@ -23,7 +25,7 @@ export function TitleBar({
   return (
     <header className="drag flex h-10 shrink-0 items-center pl-4">
       <LogoMark />
-      <span className="ml-2 text-body font-semibold">Bix</span>
+      <span className="ml-2 text-body font-semibold">{title}</span>
       <span className="flex-1" />
       <WindowButton label="Minimise" onClick={onMinimize}>
         <path d="M0 5.5h10" />

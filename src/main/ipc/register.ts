@@ -9,6 +9,7 @@ import type { HotkeyAction } from '../../shared/settings'
 import { IPC_CHANNELS, IPC_EVENTS } from '../../shared/ipc-channels'
 import type { Library } from '../library/library'
 import type { Recovery } from '../recording/recovery'
+import type { Studio } from '../studio/service'
 import type { RecordingService } from '../recording/service'
 import type { SettingsStore } from '../settings/store'
 import type { Desktop } from '../ui/desktop'
@@ -24,6 +25,7 @@ type Dependencies = {
   homeWindow: () => BrowserWindow | null
   library: Library
   recovery: Recovery
+  studio: Studio
   hotkeys: { capture: (capturing: boolean) => void; failed: () => HotkeyAction[] }
   outputFolder: () => string
   ffmpegVersion: () => Promise<string>
@@ -40,6 +42,7 @@ export function registerIpcHandlers({
   homeWindow,
   library,
   recovery,
+  studio,
   hotkeys,
   outputFolder,
   ffmpegVersion,
@@ -203,6 +206,31 @@ export function registerIpcHandlers({
   })
   handle(IPC_CHANNELS.libraryCopyPath, async (name) => {
     await clipboard.writeText(library.pathOf(name))
+    return undefined
+  })
+  handle(IPC_CHANNELS.studioOpen, (name) => {
+    // The library refuses anything that is not a recording of the folder.
+    library.pathOf(name)
+    studio.show(name)
+    return undefined
+  })
+  // These know their window, so no page can name another one's file.
+  handle(IPC_CHANNELS.studioLoad, (_payload, event) => studio.load(event.sender.id))
+  handle(IPC_CHANNELS.studioSave, async (project, event) => {
+    await studio.save(event.sender.id, project)
+    return undefined
+  })
+  handle(IPC_CHANNELS.studioStrip, (_payload, event) => studio.strip(event.sender.id))
+  handle(IPC_CHANNELS.studioPeaks, (track, event) => studio.peaks(event.sender.id, track))
+  handle(IPC_CHANNELS.studioExport, ({ project, size }, event) =>
+    studio.export(event.sender.id, project, size),
+  )
+  handle(IPC_CHANNELS.studioCancelExport, (_payload, event) => {
+    studio.cancelExport(event.sender.id)
+    return undefined
+  })
+  handle(IPC_CHANNELS.studioShowExport, async (how, event) => {
+    await studio.showExport(event.sender.id, how)
     return undefined
   })
   handle(IPC_CHANNELS.recoveryList, () =>

@@ -25,6 +25,15 @@ export const IPC_CHANNELS = {
   libraryPlay: 'library:play',
   libraryReveal: 'library:reveal',
   libraryCopyPath: 'library:copy-path',
+  studioOpen: 'studio:open',
+  // Only a Studio window may use these.
+  studioLoad: 'studio:load',
+  studioSave: 'studio:save',
+  studioStrip: 'studio:strip',
+  studioPeaks: 'studio:peaks',
+  studioExport: 'studio:export',
+  studioCancelExport: 'studio:cancel-export',
+  studioShowExport: 'studio:show-export',
   recoveryList: 'recovery:list',
   recoveryRepair: 'recovery:repair',
   recoveryDiscard: 'recovery:discard',
@@ -56,4 +65,5 @@ export const IPC_EVENTS = {
   audioLevels: 'audio:levels',
   settingsChanged: 'settings:changed',
   barAskCancel: 'bar:ask-cancel',
+  studioProgress: 'studio:progress',
 } as const

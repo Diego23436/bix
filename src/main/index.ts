@@ -11,6 +11,7 @@ import {
   nativeTheme,
   Notification,
   powerMonitor,
+  protocol,
   screen,
   shell,
 } from 'electron'
@@ -32,6 +33,8 @@ import { rendererRoot } from './renderer-entry'
 import { lockDownApp } from './security/lockdown'
 import { isAppPage } from './security/rules'
 import { createSettingsStore } from './settings/store'
+import { createMediaHandler, MEDIA_SCHEME } from './studio/media'
+import { createStudio } from './studio/service'
 import { registerHotkeys } from './system/hotkeys'
 import { watchSleep } from './system/sleep-guard'
 import { createTray } from './system/tray'
@@ -61,16 +64,29 @@ const realSources = (kind: SourceKind): Promise<CaptureSource[]> =>
     ownWindowIds: () => BrowserWindow.getAllWindows().map((window) => window.getMediaSourceId()),
   })
 
+// Must be said before the app is ready: video and sound are streamed from it.
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: MEDIA_SCHEME,
+    privileges: { standard: true, secure: true, stream: true, corsEnabled: true },
+  },
+])
+
 let homeWindow: BrowserWindow | null = null
 let isBusy = (): boolean => false
+let isEditing = (): boolean => false
+let quitting = false
+app.on('before-quit', () => {
+  quitting = true
+})
 
 function openHomeWindow(): BrowserWindow {
   const window = createHomeWindow(preloadPath, devServerUrl, !quietStart)
   homeWindow = window
 
-  // Closing during a recording only puts Home away: the bar and tray stay.
+  // Closing during a recording or an edit only puts Home away.
   window.on('close', (event) => {
-    if (isBusy()) {
+    if (!quitting && (isBusy() || isEditing())) {
       event.preventDefault()
       window.hide()
     }
@@ -259,7 +275,24 @@ function start(): void {
   })
   followHotkeys()
 
+  const studio = createStudio({
+    preloadPath,
+    devServerUrl,
+    outputFolder,
+    onAllClosed: () => {
+      if (!quitting) {
+        showHome()
+      }
+    },
+  })
+  isEditing = () => studio.isOpen()
+  protocol.handle(
+    MEDIA_SCHEME,
+    createMediaHandler((token, kind) => studio.fileOf(token, kind)),
+  )
+
   registerIpcHandlers({
+    studio,
     isTrustedUrl: isAppUrl,
     recording,
     homeWindow: () => homeWindow,

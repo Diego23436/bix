@@ -1,6 +1,7 @@
 /** Pure rules for what the app may load and which pages it trusts. */
 
-const LOCAL_PROTOCOLS = new Set(['data:', 'blob:', 'devtools:'])
+/** `bix-media:` serves the files of the video being edited, from this computer. */
+const LOCAL_PROTOCOLS = new Set(['data:', 'blob:', 'devtools:', 'bix-media:'])
 
 /**
  * Bix is offline: only local addresses are allowed. During development the
