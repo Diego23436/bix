@@ -108,6 +108,14 @@ export function RecordingOutcome({ state }: { state: RecordingState }): React.JS
                 >
                   Show in folder
                 </Button>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  className="ml-auto"
+                  onClick={() => void window.bix.studio.open(saved.name)}
+                >
+                  Edit in Studio
+                </Button>
               </>
             }
           />

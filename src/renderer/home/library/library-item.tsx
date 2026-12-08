@@ -64,6 +64,7 @@ export function LibraryEntry({ item, view, actions }: Props): React.JSX.Element 
   const { name } = item
 
   const play = (): void => void window.bix.library.play(name)
+  const studio = (): void => void window.bix.studio.open(name)
   const reveal = (): void => void window.bix.library.reveal(name)
   const copy = (): void => void window.bix.library.copyPath(name)
   const startRename = (): void => {
@@ -100,7 +101,9 @@ export function LibraryEntry({ item, view, actions }: Props): React.JSX.Element 
               }
             : event.ctrlKey && event.key.toLowerCase() === 'c'
               ? copy
-              : null
+              : event.ctrlKey && event.key.toLowerCase() === 'e'
+                ? studio
+                : null
 
     if (action) {
       event.preventDefault()
@@ -163,7 +166,7 @@ export function LibraryEntry({ item, view, actions }: Props): React.JSX.Element 
           <MenuRow icon={<Play {...ICON} aria-hidden />} keys="Space" onSelect={play}>
             Play
           </MenuRow>
-          <MenuRow icon={<Pencil {...ICON} aria-hidden />} keys="Soon" disabled>
+          <MenuRow icon={<Pencil {...ICON} aria-hidden />} keys="Ctrl E" onSelect={studio}>
             Edit in Studio
           </MenuRow>
           <MenuRow icon={<Type {...ICON} aria-hidden />} keys="F2" onSelect={startRename}>
@@ -216,8 +219,8 @@ export function LibraryEntry({ item, view, actions }: Props): React.JSX.Element 
         <span className="text-right text-muted tabular-nums">{facts.size}</span>
         <span className="text-muted tabular-nums">{facts.date}</span>
         <span className="flex justify-end gap-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
-          <button type="button" aria-label="Play" className={ROUND} onClick={play}>
-            <Play {...ICON} aria-hidden />
+          <button type="button" aria-label="Edit in Studio" className={ROUND} onClick={studio}>
+            <Pencil {...ICON} aria-hidden />
           </button>
           {menu(ROUND)}
         </span>
@@ -247,7 +250,12 @@ export function LibraryEntry({ item, view, actions }: Props): React.JSX.Element 
           >
             <Play {...ICON} size={20} aria-hidden />
           </button>
-          <span className="absolute top-2 right-2">{menu(ROUND)}</span>
+          <span className="absolute top-2 right-2 flex gap-1">
+            <button type="button" aria-label="Edit in Studio" className={ROUND} onClick={studio}>
+              <Pencil {...ICON} aria-hidden />
+            </button>
+            {menu(ROUND)}
+          </span>
         </span>
       </span>
       {label}
