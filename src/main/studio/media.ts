@@ -1,5 +1,5 @@
 /**
- * `bix-media://<token>/<kind>`: how a Studio page plays its own files. A page
+ * `bix-media://<token>/<name>`: how a Studio page plays its own files. A page
  * never names a path, and a token only reaches the files it was made for.
  */
 import { createReadStream } from 'node:fs'
@@ -8,12 +8,9 @@ import { Readable } from 'node:stream'
 
 export const MEDIA_SCHEME = 'bix-media'
 
-const TYPES = { video: 'video/mp4', voice: 'audio/webm', system: 'audio/webm' } as const
-
-export type MediaKind = keyof typeof TYPES
-
-export const mediaUrl = (token: string, kind: MediaKind): string =>
-  `${MEDIA_SCHEME}://${token}/${kind}`
+/** `video`, `voice`, `system`, or the name of a sound the project added. */
+export const mediaUrl = (token: string, name: string): string =>
+  `${MEDIA_SCHEME}://${token}/${name}`
 
 /** The part of the file that was asked for, or null when it cannot be given. */
 export function byteRange(header: string | null, size: number): [number, number] | null {
@@ -35,11 +32,10 @@ export function byteRange(header: string | null, size: number): [number, number]
   return start <= end && start < size ? [start, end] : null
 }
 
-export function createMediaHandler(fileOf: (token: string, kind: MediaKind) => string | null) {
+export function createMediaHandler(fileOf: (token: string, name: string) => string | null) {
   return async (request: Request): Promise<Response> => {
     const url = new URL(request.url)
-    const kind = url.pathname.slice(1) as MediaKind
-    const file = kind in TYPES ? fileOf(url.hostname, kind) : null
+    const file = fileOf(url.hostname, url.pathname.slice(1))
     const size =
       file === null
         ? null
@@ -68,7 +64,7 @@ export function createMediaHandler(fileOf: (token: string, kind: MediaKind) => s
     return new Response(body, {
       status: asked === null ? 200 : 206,
       headers: {
-        'content-type': TYPES[kind],
+        'content-type': file.endsWith('.mp4') ? 'video/mp4' : 'audio/webm',
         'content-length': String(end - start + 1),
         'accept-ranges': 'bytes',
         // Lets the page send the sound through its own volume controls.

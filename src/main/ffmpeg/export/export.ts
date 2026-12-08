@@ -23,11 +23,15 @@ type Options = ExportInput & {
 }
 
 /** Takes "<name> (edited).mp4", then "(edited 2)", and so on. */
-export async function reserveEdited(folder: string, name: string): Promise<string> {
+export async function reserveEdited(
+  folder: string,
+  name: string,
+  extension = 'mp4',
+): Promise<string> {
   const stem = name.replace(/\.mp4$/i, '')
 
   for (let number = 1; number < 10_000; number += 1) {
-    const path = join(folder, `${stem} (edited${number > 1 ? ` ${number}` : ''}).mp4`)
+    const path = join(folder, `${stem} (edited${number > 1 ? ` ${number}` : ''}).${extension}`)
 
     try {
       await (await open(path, 'wx')).close()
@@ -45,10 +49,10 @@ export async function reserveEdited(folder: string, name: string): Promise<strin
 
 export async function exportVideo(options: Options): Promise<{ path: string; bytes: number }> {
   const { folder, workFolder, name, signal, onProgress } = options
-  const { args, graph } = exportPlan(options)
+  const { inputs, output, graph } = exportPlan(options)
   const total = outputDuration(options.project)
   const script = join(workFolder, 'export-graph.txt')
-  const building = join(workFolder, 'export.mp4')
+  const building = join(workFolder, `export.${options.format}`)
 
   await mkdir(workFolder, { recursive: true })
   // A file, because a long edit list does not fit on a command line.
@@ -57,14 +61,12 @@ export async function exportVideo(options: Options): Promise<{ path: string; byt
 
   try {
     await runFfmpeg(
-      ['-n', ...args.slice(0, args.indexOf('-map')), '-filter_complex_script', script]
-        .concat(args.slice(args.indexOf('-map')))
-        .concat(building),
+      ['-n', ...inputs, '-filter_complex_script', script, ...output, building],
       (time) => onProgress?.(Math.min(time / total, 0.99)),
       signal,
     )
 
-    const path = await reserveEdited(folder, name)
+    const path = await reserveEdited(folder, name, options.format)
 
     try {
       await rename(building, path)

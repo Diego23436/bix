@@ -1,20 +1,21 @@
 /** The Studio windows: one for each recording being edited. */
 import { randomUUID } from 'node:crypto'
+import { rm, writeFile, mkdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
-import { BrowserWindow, nativeTheme, screen, shell } from 'electron'
+import { BrowserWindow, dialog, nativeTheme, screen, shell } from 'electron'
 
-import type { FileOutcome, StudioData } from '../../shared/ipc'
+import type { ExportOptions, FileOutcome, StudioData } from '../../shared/ipc'
 import { IPC_EVENTS } from '../../shared/ipc-channels'
-import type { Project } from '../../shared/project/schema'
+import { assetFile } from '../../shared/project/schema'
+import type { Asset, Clean, Project } from '../../shared/project/schema'
 import { exportVideo } from '../ffmpeg/export/export'
-import type { ExportSize } from '../ffmpeg/export/graph'
 import { probe, runFfmpeg } from '../ffmpeg/run'
 import { createStudioWindow } from '../windows/studio'
+import { addAsset, assetsFolder, cleanPreview, saveTake } from './assets'
 import { loadProject, makePeaks, makeStrip, openFiles, saveProject } from './files'
 import type { StudioFiles, Strip } from './files'
 import { mediaUrl } from './media'
-import type { MediaKind } from './media'
 
 type Options = {
   preloadPath: string
@@ -34,6 +35,22 @@ type Open = {
 }
 
 const AAC_KBPS = 192
+const TOOLS = { ffmpeg: runFfmpeg, probe }
+const CLEAN_NAME = /^clean-(off|light|strong)-[01]-[\d-]+\.webm$/
+const AUDIO_TYPES = ['mp3', 'wav', 'm4a', 'ogg']
+
+/** The file behind a name of the media address, or null. */
+function mediaFile(files: StudioFiles, name: string): string | null {
+  if (name === 'video' || name === 'voice' || name === 'system') {
+    return files[name]
+  }
+
+  if (assetFile.safeParse(name).success) {
+    return join(assetsFolder(files.folder), name)
+  }
+
+  return CLEAN_NAME.test(name) ? join(files.folder, 'cache', name) : null
+}
 
 export function createStudio(options: Options) {
   const open = new Map<number, Open>()
@@ -89,10 +106,11 @@ export function createStudio(options: Options) {
       })
     },
 
-    fileOf(token: string, kind: MediaKind): string | null {
+    fileOf(token: string, name: string): string | null {
       const studio = [...open.values()].find((other) => other.token === token)
+      const files = studio && ready.get(studio)
 
-      return studio ? (ready.get(studio)?.[kind] ?? null) : null
+      return files ? mediaFile(files, name) : null
     },
 
     async load(contentsId: number): Promise<StudioData> {
@@ -108,6 +126,7 @@ export function createStudio(options: Options) {
           video: mediaUrl(studio.token, 'video'),
           voice: files.voice ? mediaUrl(studio.token, 'voice') : null,
           system: files.system ? mediaUrl(studio.token, 'system') : null,
+          assets: mediaUrl(studio.token, ''),
         },
       }
     },
@@ -120,8 +139,41 @@ export function createStudio(options: Options) {
       return makeStrip(await of(contentsId).files, runFfmpeg)
     },
 
-    async peaks(contentsId: number, track: 'voice' | 'system'): Promise<number[]> {
+    /** Asks the user for an audio file and copies it into the project. */
+    async importAudio(contentsId: number, kind: 'voice' | 'music'): Promise<Asset | null> {
+      const studio = of(contentsId)
+      const files = await studio.files
+      const picked = await dialog.showOpenDialog(studio.window, {
+        properties: ['openFile'],
+        filters: [{ name: 'Audio', extensions: AUDIO_TYPES }],
+      })
+      const from = picked.filePaths[0]
+
+      return from && !picked.canceled
+        ? addAsset(files, TOOLS, { from, kind: kind === 'music' ? 'music' : 'import' })
+        : null
+    },
+
+    async saveTake(contentsId: number, bytes: Uint8Array, leadMs: number): Promise<Asset> {
+      return saveTake(await of(contentsId).files, TOOLS, bytes, leadMs)
+    },
+
+    /** The address of the cleaned voice, made when it is first asked for. */
+    async clean(contentsId: number, clean: Clean): Promise<string> {
+      const studio = of(contentsId)
+
+      return mediaUrl(studio.token, await cleanPreview(await studio.files, TOOLS, clean))
+    },
+
+    async peaks(contentsId: number, track: string): Promise<number[]> {
       const files = await of(contentsId).files
+
+      if (track !== 'voice' && track !== 'system') {
+        const file = mediaFile(files, track)
+
+        return file ? makePeaks(files, file, runFfmpeg) : []
+      }
+
       // Without separate files, the sound of the video stands for the voice.
       const mixed = !files.voice && !files.system && files.source.mixed
       const sound = files[track] ?? (track === 'voice' && mixed ? files.video : null)
@@ -129,7 +181,11 @@ export function createStudio(options: Options) {
       return sound ? makePeaks(files, sound, runFfmpeg) : []
     },
 
-    async export(contentsId: number, project: Project, size: ExportSize): Promise<FileOutcome> {
+    async export(
+      contentsId: number,
+      project: Project,
+      { size, format, overlays }: ExportOptions,
+    ): Promise<FileOutcome> {
       const studio = of(contentsId)
       const files = await studio.files
 
@@ -141,12 +197,27 @@ export function createStudio(options: Options) {
       studio.exporting = cancel
       await saveProject(files.folder, project)
 
+      // The texts arrive as pictures, drawn by the page.
+      const drawn = join(files.folder, 'cache', 'texts')
+
       try {
+        await mkdir(drawn, { recursive: true })
+        const images = await Promise.all(
+          overlays.map(async ({ id, x, y, png }, index) => {
+            const file = join(drawn, `${index}.png`)
+            await writeFile(file, Buffer.from(png.slice(png.indexOf(',') + 1), 'base64'))
+
+            return { id, x, y, file }
+          }),
+        )
         const { path } = await exportVideo({
           project,
           source: files.source,
           files,
+          assets: assetsFolder(files.folder),
+          overlays: images,
           size,
+          format,
           aacKbps: AAC_KBPS,
           folder: dirname(files.video),
           workFolder: join(files.folder, 'cache'),
@@ -173,6 +244,7 @@ export function createStudio(options: Options) {
         }
       } finally {
         studio.exporting = null
+        await rm(drawn, { recursive: true, force: true })
 
         if (!studio.window.isDestroyed()) {
           studio.window.setProgressBar(-1)

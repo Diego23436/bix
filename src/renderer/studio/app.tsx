@@ -9,6 +9,11 @@ import {
   Play,
   Redo2,
   Scissors,
+  AudioLines,
+  Mic,
+  Music,
+  SquareDashed,
+  Type,
   SkipBack,
   SkipForward,
   Trash2,
@@ -28,10 +33,13 @@ import { Slider } from '../ui/slider'
 import { TitleBar } from '../ui/title-bar'
 import { ExportDialog, ShortcutsSheet } from './dialogs'
 import { Inspector } from './inspector'
-import { handleKey, removeSelection } from './keys'
+import { handleKey, releaseKey, removeSelection } from './keys'
+import { OverlayCanvas } from './overlay-canvas'
 import { player } from './player'
 import { edit, redo, undo, useStudio } from './store'
 import { MAX_ZOOM, Timeline } from './timeline'
+import { addBlur, addText, chooseMusic } from './tools'
+import { useSounds } from './use-sounds'
 
 const SAVE_AFTER_MS = 500
 
@@ -96,10 +104,15 @@ function Preview({ data }: { data: StudioData }): React.JSX.Element {
       return
     }
 
-    const detach = player.attach(picture, data.source, {
-      ...(voice.current ? { voice: voice.current } : {}),
-      ...(system.current ? { system: system.current } : {}),
-    })
+    const detach = player.attach(
+      picture,
+      data.source,
+      {
+        ...(voice.current ? { voice: voice.current } : {}),
+        ...(system.current ? { system: system.current } : {}),
+      },
+      data.media.assets,
+    )
     const first = (): void => {
       player.seek(0)
     }
@@ -112,17 +125,15 @@ function Preview({ data }: { data: StudioData }): React.JSX.Element {
   }, [data])
 
   return (
-    <div className="flex min-h-0 flex-1 items-center justify-center p-3">
+    <div className="relative flex min-h-0 flex-1 items-center justify-center p-3">
       <video
         ref={video}
         crossOrigin="anonymous"
         src={data.media.video}
         preload="auto"
-        onClick={() => {
-          player.toggle()
-        }}
         className="max-h-full max-w-full rounded-md bg-surface-2"
       />
+      <OverlayCanvas video={video} source={data.source} />
       {data.media.voice && (
         <audio ref={voice} crossOrigin="anonymous" src={data.media.voice} preload="auto" />
       )}
@@ -215,6 +226,11 @@ function Transport(): React.JSX.Element {
 }
 
 function Toolbar({ fit }: { fit: number }): React.JSX.Element {
+  const tool = useStudio((studio) => studio.tool)
+  const busy = useStudio((studio) => studio.punch.state !== 'idle')
+  const open = (next: 'record' | 'clean'): void => {
+    useStudio.setState({ tool: tool === next ? null : next })
+  }
   const zoom = useStudio((studio) => studio.zoom)
   const selection = useStudio((studio) => studio.selection)
   // The slider is even to the hand: each step zooms by the same factor.
@@ -241,6 +257,48 @@ function Toolbar({ fit }: { fit: number }): React.JSX.Element {
         onClick={removeSelection}
       >
         Delete
+      </Button>
+      <span aria-hidden className="mx-1 h-5 w-px bg-border" />
+      <Button
+        size="sm"
+        icon={<Mic {...ICON} aria-hidden />}
+        variant={tool === 'record' ? 'secondary' : 'ghost'}
+        disabled={busy}
+        onClick={() => {
+          open('record')
+        }}
+      >
+        Re-record voice
+      </Button>
+      <Button size="sm" icon={<Type {...ICON} aria-hidden />} variant="ghost" onClick={addText}>
+        Text
+      </Button>
+      <Button
+        size="sm"
+        icon={<SquareDashed {...ICON} aria-hidden />}
+        variant="ghost"
+        onClick={addBlur}
+      >
+        Blur
+      </Button>
+      <Button
+        size="sm"
+        icon={<Music {...ICON} aria-hidden />}
+        variant="ghost"
+        onClick={() => void chooseMusic()}
+      >
+        Music
+      </Button>
+      <Button
+        size="sm"
+        icon={<AudioLines {...ICON} aria-hidden />}
+        variant={tool === 'clean' ? 'secondary' : 'ghost'}
+        disabled={busy}
+        onClick={() => {
+          open('clean')
+        }}
+      >
+        Clean voice
       </Button>
       <span className="flex-1" />
       <span className="w-40">
@@ -275,6 +333,8 @@ export function App(): React.JSX.Element {
   const [maximized, setMaximized] = useState(false)
   const [fit, setFit] = useState(0)
   const saved = useAutosave(data !== null)
+  const problem = useStudio((studio) => studio.problem)
+  useSounds(data)
 
   useEffect(() => {
     const stop = window.bix.window.onMaximizedChange(setMaximized)
@@ -316,9 +376,11 @@ export function App(): React.JSX.Element {
 
   useEffect(() => {
     window.addEventListener('keydown', handleKey)
+    window.addEventListener('keyup', releaseKey)
 
     return () => {
       window.removeEventListener('keydown', handleKey)
+      window.removeEventListener('keyup', releaseKey)
     }
   }, [])
 
@@ -421,6 +483,11 @@ export function App(): React.JSX.Element {
             aria-label="Inspector"
             className="w-72 shrink-0 overflow-y-auto border-l border-border bg-surface-1 p-4"
           >
+            {problem && (
+              <p role="alert" className="m-0 mb-3 rounded-md bg-surface-2 p-2 text-caption">
+                {problem}
+              </p>
+            )}
             <Inspector />
           </aside>
         </div>

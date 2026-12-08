@@ -288,7 +288,7 @@ function start(): void {
   isEditing = () => studio.isOpen()
   protocol.handle(
     MEDIA_SCHEME,
-    createMediaHandler((token, kind) => studio.fileOf(token, kind)),
+    createMediaHandler((token, name) => studio.fileOf(token, name)),
   )
 
   registerIpcHandlers({

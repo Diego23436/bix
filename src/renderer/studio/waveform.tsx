@@ -5,29 +5,33 @@
 import { useEffect, useRef } from 'react'
 
 import { outputDuration, toSource, trackGain, voiceGainAt } from '../../shared/project/edits'
-import type { Project, TrackName } from '../../shared/project/schema'
+import type { MixName, Project } from '../../shared/project/schema'
+import { takeAt } from '../../shared/project/tools'
 import { cx } from '../ui/cx'
 
 const PEAKS_PER_MS = 0.02
 
 type Props = {
-  track: TrackName
+  track: MixName
   project: Project
   peaks: readonly number[]
+  /** The waves of the new takes, by file. */
+  takes?: Partial<Record<string, number[]>>
   offsetMs: number
   zoom: number
   left: number
   width: number
 }
 
-const COLOURS: Record<TrackName, string> = {
+const COLOURS: Record<MixName, string> = {
   voice: 'text-track-voice',
   system: 'text-track-system',
+  music: 'text-track-music',
 }
 
 export function Waveform(props: Props): React.JSX.Element {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const { track, project, peaks, offsetMs, zoom, left, width } = props
+  const { track, project, peaks, takes, offsetMs, zoom, left, width } = props
 
   useEffect(() => {
     const target = canvas.current
@@ -54,16 +58,28 @@ export function Waveform(props: Props): React.JSX.Element {
         break
       }
 
-      const from = toSource(project, output) - offsetMs
+      // Music runs on the finished video; the other tracks on the recording.
+      const source = toSource(project, output)
+      const take = track === 'voice' ? takeAt(project, source) : null
+      let values = peaks
+      let from = source - offsetMs
+
+      if (track === 'music') {
+        from = output % Math.max(project.music?.durationMs ?? 1, 1)
+      } else if (take) {
+        values = takes?.[take.active ?? ''] ?? []
+        from = source - take.startMs + take.skipMs
+      }
+
       const first = Math.floor(from * PEAKS_PER_MS)
       const last = Math.max(Math.floor((from + 3 / zoom) * PEAKS_PER_MS), first + 1)
       let peak = 0
 
       for (let index = first; index < Math.min(last, first + 400); index += 1) {
-        peak = Math.max(peak, peaks[index] ?? 0)
+        peak = Math.max(peak, values[index] ?? 0)
       }
 
-      const edit = track === 'voice' ? voiceGainAt(project, from + offsetMs) : 1
+      const edit = track === 'voice' ? voiceGainAt(project, source) : 1
       const bar = Math.max((peak / 255) * Math.min(loud * edit, 1.4) * (height - 6), 1)
       context.fillRect(x, (height - bar) / 2, 2, bar)
     }

@@ -222,9 +222,14 @@ export function registerIpcHandlers({
   })
   handle(IPC_CHANNELS.studioStrip, (_payload, event) => studio.strip(event.sender.id))
   handle(IPC_CHANNELS.studioPeaks, (track, event) => studio.peaks(event.sender.id, track))
-  handle(IPC_CHANNELS.studioExport, ({ project, size }, event) =>
-    studio.export(event.sender.id, project, size),
+  handle(IPC_CHANNELS.studioExport, ({ project, options }, event) =>
+    studio.export(event.sender.id, project, options),
   )
+  handle(IPC_CHANNELS.studioImport, (kind, event) => studio.importAudio(event.sender.id, kind))
+  handle(IPC_CHANNELS.studioSaveTake, ({ bytes, leadMs }, event) =>
+    studio.saveTake(event.sender.id, bytes, leadMs),
+  )
+  handle(IPC_CHANNELS.studioClean, (clean, event) => studio.clean(event.sender.id, clean))
   handle(IPC_CHANNELS.studioCancelExport, (_payload, event) => {
     studio.cancelExport(event.sender.id)
     return undefined

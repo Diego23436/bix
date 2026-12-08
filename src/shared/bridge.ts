@@ -3,7 +3,7 @@ import type {
   About,
   CaptureSource,
   DiskInfo,
-  ExportChoice,
+  ExportOptions,
   FileOutcome,
   IpcResult,
   Levels,
@@ -16,7 +16,7 @@ import type {
   StudioData,
   Unfinished,
 } from './ipc'
-import type { Project, TrackName } from './project/schema'
+import type { Project, TrackName, Asset, Clean } from './project/schema'
 import type { HotkeyAction, Region, Settings, SettingsPatch } from './settings'
 import type { ThemePreference } from './theme'
 
@@ -41,9 +41,14 @@ export type BixBridge = {
     load: () => Promise<StudioData>
     save: (project: Project) => Promise<void>
     strip: () => Promise<StripInfo>
-    /** The sound wave of one track, 20 values a second. */
-    peaks: (track: TrackName) => Promise<number[]>
-    export: (project: Project, size: ExportChoice) => Promise<FileOutcome>
+    /** The sound wave of a track or an added sound, 20 values a second. */
+    peaks: (track: TrackName | (string & {})) => Promise<number[]>
+    /** Asks for an audio file and adds it. Null when the user cancels. */
+    importAudio: (kind: 'voice' | 'music') => Promise<Asset | null>
+    saveTake: (bytes: Uint8Array, leadMs: number) => Promise<Asset>
+    /** The address of the voice, cleaned as asked. */
+    clean: (clean: Clean) => Promise<string>
+    export: (project: Project, options: ExportOptions) => Promise<FileOutcome>
     cancelExport: () => Promise<void>
     showExport: (how: 'play' | 'folder') => Promise<void>
     onProgress: (listener: (done: number) => void) => () => void
