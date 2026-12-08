@@ -63,7 +63,7 @@ export function RecordPage(): React.JSX.Element {
             {mode === 'window' && (
               <p className="m-0 shrink-0 text-caption text-muted">
                 Bix records the part of the screen where the window is. Anything that passes in
-                front of it is recorded too.
+                front of it is recorded too. For the smoothest video, use Screen mode.
               </p>
             )}
             <div className="flex shrink-0 flex-wrap gap-x-12 gap-y-3 pt-2">
