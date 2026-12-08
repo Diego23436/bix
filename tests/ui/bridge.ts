@@ -42,6 +42,11 @@ export function installFakeBridge() {
       save: vi.fn<BixBridge['studio']['save']>(() => Promise.resolve()),
       strip: vi.fn<BixBridge['studio']['strip']>(() => new Promise(() => undefined)),
       peaks: vi.fn<BixBridge['studio']['peaks']>(() => Promise.resolve([])),
+      importAudio: vi.fn<BixBridge['studio']['importAudio']>(() => Promise.resolve(null)),
+      saveTake: vi.fn<BixBridge['studio']['saveTake']>(() =>
+        Promise.resolve({ file: 'take-1.webm', name: 'Take 1', durationMs: 1000 }),
+      ),
+      clean: vi.fn<BixBridge['studio']['clean']>(() => Promise.resolve('')),
       export: vi.fn<BixBridge['studio']['export']>(() =>
         Promise.resolve({ name: 'a (edited).mp4', error: null }),
       ),

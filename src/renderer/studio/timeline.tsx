@@ -6,37 +6,34 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 
 import { outputDuration, placed, setTrack, trim } from '../../shared/project/edits'
-import type { Segment, TrackName } from '../../shared/project/schema'
+import type { MixName, Segment } from '../../shared/project/schema'
 import { cx } from '../ui/cx'
 import { Slider } from '../ui/slider'
+import { drag } from './drag'
+import { ItemTrack, MusicTrack, TakeMarks } from './extra-tracks'
 import { player } from './player'
 import { clipAt, edit, select, settle, useStudio } from './store'
 import { rulerStep, rulerText, snap } from './time'
 import { Waveform } from './waveform'
 
-const TILE = 96
+const TILE = 72
+/** The height of a picture that is TILE wide. */
+const TILE_HEIGHT = 40.5
 const SNAP_PX = 8
 export const MAX_ZOOM = 0.4
 
-const NAMES: Record<TrackName, string> = { voice: 'Voice', system: 'System sound' }
-const FILL: Record<TrackName, string> = {
+const NAMES: Record<MixName, string> = { voice: 'Voice', system: 'System sound', music: 'Music' }
+const FILL: Record<'voice' | 'system', string> = {
   voice: 'bg-track-voice/25',
   system: 'bg-track-system/25',
 }
-const DOT: Record<TrackName, string> = { voice: 'bg-track-voice', system: 'bg-track-system' }
-
-/** Follows the pointer until it is let go. */
-function drag(onMove: (event: PointerEvent) => void, onEnd: () => void): void {
-  const end = (): void => {
-    window.removeEventListener('pointermove', onMove)
-    window.removeEventListener('pointerup', end)
-    onEnd()
-  }
-  window.addEventListener('pointermove', onMove)
-  window.addEventListener('pointerup', end)
+const DOT: Record<MixName, string> = {
+  voice: 'bg-track-voice',
+  system: 'bg-track-system',
+  music: 'bg-track-music',
 }
 
-function TrackHead({ track }: { track: TrackName }): React.JSX.Element {
+function TrackHead({ track }: { track: MixName }): React.JSX.Element {
   const state = useStudio((studio) => studio.history.now.tracks[track])
   const toggle = (key: 'muted' | 'solo'): void => {
     edit((now) => setTrack(now, track, { [key]: !now.tracks[track][key] }))
@@ -48,7 +45,7 @@ function TrackHead({ track }: { track: TrackName }): React.JSX.Element {
     )
 
   return (
-    <div className="flex h-16 items-center gap-2 border-b border-border px-3">
+    <div className="flex h-12 items-center gap-2 border-b border-border px-3">
       <span aria-hidden className={cx('size-2.5 rounded-[3px]', DOT[track])} />
       <div className="min-w-0 flex-1" onPointerUp={settle} onKeyUp={settle}>
         <span className="block truncate text-caption">{NAMES[track]}</span>
@@ -291,8 +288,8 @@ export function Timeline({ onFit }: { onFit: (zoom: number) => void }): React.JS
             left: index * TILE,
             width: TILE - 1,
             backgroundImage: `url(${strip.image})`,
-            backgroundSize: `${strip.columns * TILE}px ${rows * 54}px`,
-            backgroundPosition: `-${(shot % strip.columns) * TILE}px -${Math.floor(shot / strip.columns) * 54}px`,
+            backgroundSize: `${strip.columns * TILE}px ${rows * TILE_HEIGHT}px`,
+            backgroundPosition: `-${(shot % strip.columns) * TILE}px -${Math.floor(shot / strip.columns) * TILE_HEIGHT}px`,
           }}
         />,
       )
@@ -307,13 +304,25 @@ export function Timeline({ onFit }: { onFit: (zoom: number) => void }): React.JS
     <div className="flex min-h-0 border-t border-border">
       <div className="w-48 shrink-0 border-r border-border">
         <div className="h-7 border-b border-border" />
-        <div className="flex h-16 items-center gap-2 border-b border-border px-3 text-caption">
+        <div className="flex h-12 items-center gap-2 border-b border-border px-3 text-caption">
           <span aria-hidden className="size-2.5 rounded-[3px] bg-track-video" />
           Video
         </div>
         {tracks.map((track) => (
           <TrackHead key={track} track={track} />
         ))}
+        {now.music ? (
+          <TrackHead track="music" />
+        ) : (
+          <div className="flex h-9 items-center gap-2 border-b border-border px-3 text-caption">
+            <span aria-hidden className="size-2.5 rounded-[3px] bg-track-music" />
+            Music
+          </div>
+        )}
+        <div className="flex h-9 items-center gap-2 border-b border-border px-3 text-caption">
+          <span aria-hidden className="size-2.5 rounded-[3px] bg-track-text" />
+          Text and blur
+        </div>
       </div>
 
       <div ref={scroller} onScroll={measure} className="min-w-0 flex-1 overflow-x-auto">
@@ -340,13 +349,13 @@ export function Timeline({ onFit }: { onFit: (zoom: number) => void }): React.JS
           </div>
 
           <div onPointerDown={onTracks}>
-            <div className="relative h-16 border-b border-border">
+            <div className="relative h-12 border-b border-border">
               {parts.map((part) => (
                 <div
                   key={part.id}
                   data-clip={part.id}
                   className={cx(
-                    'group absolute top-1 h-14 overflow-hidden rounded-sm bg-track-video/30',
+                    'group absolute top-1 h-10 overflow-hidden rounded-sm bg-track-video/30',
                     selected(part.id) ? 'ring-2 ring-accent' : 'ring-1 ring-track-video/60',
                   )}
                   style={{
@@ -375,11 +384,11 @@ export function Timeline({ onFit }: { onFit: (zoom: number) => void }): React.JS
             </div>
 
             {tracks.map((track) => (
-              <div key={track} className="relative h-16 border-b border-border">
+              <div key={track} className="relative h-12 border-b border-border">
                 {parts.map((part) => (
                   <div
                     key={part.id}
-                    className={cx('absolute top-1 h-14 rounded-sm', FILL[track])}
+                    className={cx('absolute top-1 h-10 rounded-sm', FILL[track])}
                     style={{
                       left: part.atMs * zoom + 1,
                       width: Math.max((part.endMs - part.startMs) * zoom - 2, 2),
@@ -390,14 +399,19 @@ export function Timeline({ onFit }: { onFit: (zoom: number) => void }): React.JS
                   track={track}
                   project={now}
                   peaks={peaks[track] ?? []}
+                  takes={peaks}
                   offsetMs={data.source[track]?.offsetMs ?? 0}
                   zoom={zoom}
                   left={view.left}
                   width={view.width}
                 />
+                {track === 'voice' && <TakeMarks zoom={zoom} />}
               </div>
             ))}
           </div>
+
+          <MusicTrack zoom={zoom} left={view.left} width={view.width} />
+          <ItemTrack zoom={zoom} durationMs={data.source.durationMs} />
 
           {selection?.kind === 'range' && (
             <div

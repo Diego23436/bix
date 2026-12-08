@@ -6,7 +6,14 @@
 import { z } from 'zod'
 
 import { IPC_CHANNELS } from './ipc-channels'
-import { projectSchema, sourceSchema, TRACKS } from './project/schema'
+import {
+  projectSchema,
+  sourceSchema,
+  TRACKS,
+  assetFile,
+  assetSchema,
+  cleanSchema,
+} from './project/schema'
 import { PHASES, PRESET_NAMES, STREAMS } from './recording'
 import { HOTKEY_ACTIONS, regionSchema, settingsPatch, settingsSchema } from './settings'
 import { THEME_PREFERENCES } from './theme'
@@ -110,6 +117,8 @@ const studioData = z.object({
     video: z.string(),
     voice: z.string().nullable(),
     system: z.string().nullable(),
+    /** Add the file name of an added sound to this. */
+    assets: z.string(),
   }),
 })
 const strip = z.object({
@@ -119,10 +128,29 @@ const strip = z.object({
   columns: z.number().int().positive(),
 })
 export const EXPORT_SIZES = ['source', '1080p', '720p'] as const
+export const EXPORT_FORMATS = ['mp4', 'mp3', 'gif'] as const
+
+const exportOptions = z.object({
+  size: z.enum(EXPORT_SIZES),
+  format: z.enum(EXPORT_FORMATS),
+  /** Each text of the project, drawn at the size of the video. */
+  overlays: z
+    .array(
+      z.object({
+        id: z.string(),
+        x: z.number().int().nonnegative(),
+        y: z.number().int().nonnegative(),
+        png: z.string().startsWith('data:image/png;base64,').max(4_000_000),
+      }),
+    )
+    .max(200),
+})
 
 export type StudioData = z.infer<typeof studioData>
 export type StripInfo = z.infer<typeof strip>
 export type ExportChoice = (typeof EXPORT_SIZES)[number]
+export type ExportFormat = (typeof EXPORT_FORMATS)[number]
+export type ExportOptions = z.infer<typeof exportOptions>
 
 /** A rectangle drawn on the region overlay, in the page's own pixels. */
 const drawnRect = z.object({
@@ -195,13 +223,25 @@ export const ipcContract = {
   [IPC_CHANNELS.studioSave]: { payload: projectSchema, result: nothing },
   [IPC_CHANNELS.studioStrip]: { payload: nothing, result: strip },
   [IPC_CHANNELS.studioPeaks]: {
-    payload: z.enum(TRACKS),
+    payload: z.union([z.enum(TRACKS), assetFile]),
     result: z.array(z.number().int().min(0).max(255)),
   },
   [IPC_CHANNELS.studioExport]: {
-    payload: z.object({ project: projectSchema, size: z.enum(EXPORT_SIZES) }),
+    payload: z.object({ project: projectSchema, options: exportOptions }),
     result: fileOutcome,
   },
+  [IPC_CHANNELS.studioImport]: {
+    payload: z.enum(['voice', 'music']),
+    result: assetSchema.nullable(),
+  },
+  [IPC_CHANNELS.studioSaveTake]: {
+    payload: z.object({
+      bytes: z.instanceof(Uint8Array).refine((bytes) => bytes.byteLength <= 200_000_000),
+      leadMs: z.number().nonnegative().max(60_000),
+    }),
+    result: assetSchema,
+  },
+  [IPC_CHANNELS.studioClean]: { payload: cleanSchema, result: z.string() },
   [IPC_CHANNELS.studioCancelExport]: { payload: nothing, result: nothing },
   [IPC_CHANNELS.studioShowExport]: { payload: z.enum(['play', 'folder']), result: nothing },
   [IPC_CHANNELS.recoveryList]: { payload: nothing, result: z.array(unfinished) },

@@ -1,6 +1,5 @@
 /** The panel at the right: it changes with what is selected. */
 import { MicOff, Scissors, Trash2 } from 'lucide-react'
-import type { ReactNode } from 'react'
 
 import {
   deleteRange,
@@ -17,29 +16,14 @@ import { Button } from '../ui/button'
 import { ICON } from '../ui/icon'
 import { Slider } from '../ui/slider'
 import { Switch } from '../ui/switch'
+import { BlurPanel, TextPanel } from './item-panels'
+import { Panel } from './panel'
 import { player } from './player'
+import { CleanPanel, MusicPanel, RecordPanel } from './sound-panels'
 import { edit, settle, useStudio } from './store'
 import { exactText } from './time'
 
 const FADE_MS = 500
-
-function Panel({
-  title,
-  detail,
-  children,
-}: {
-  title: string
-  detail?: string
-  children: ReactNode
-}): React.JSX.Element {
-  return (
-    <>
-      <h2 className="m-0 text-heading">{title}</h2>
-      {detail && <p className="m-0 mt-1 text-caption text-muted tabular-nums">{detail}</p>}
-      <div className="mt-4 flex flex-col gap-3">{children}</div>
-    </>
-  )
-}
 
 function VoiceTools({ range }: { range: Range }): React.JSX.Element {
   const found = useStudio((studio) => voiceEditAt(studio.history.now, range.startMs))
@@ -110,9 +94,31 @@ export function Inspector(): React.JSX.Element | null {
   const data = useStudio((studio) => studio.data)
   const now = useStudio((studio) => studio.history.now)
   const selection = useStudio((studio) => studio.selection)
+  const tool = useStudio((studio) => studio.tool)
+  const punch = useStudio((studio) => studio.punch)
 
   if (!data) {
     return null
+  }
+
+  if (punch.state !== 'idle' || tool === 'record') {
+    return <RecordPanel />
+  }
+
+  if (tool === 'clean') {
+    return <CleanPanel />
+  }
+
+  if (selection?.kind === 'text') {
+    return <TextPanel id={selection.id} />
+  }
+
+  if (selection?.kind === 'blur') {
+    return <BlurPanel id={selection.id} />
+  }
+
+  if (selection?.kind === 'music') {
+    return <MusicPanel />
   }
 
   if (selection?.kind === 'range') {
