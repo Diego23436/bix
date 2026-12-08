@@ -96,6 +96,16 @@ describe('recording controller', () => {
     expect(t.recorder.destroy).toHaveBeenCalled()
   })
 
+  it('tells the session the time while recording, so a crash does not lose it', async () => {
+    const t = setup()
+    await t.controller.start(config)
+
+    t.advance(7000)
+    await vi.advanceTimersByTimeAsync(500)
+
+    expect(t.session.setElapsed).toHaveBeenLastCalledWith(7000)
+  })
+
   it('keeps the computer awake only while it works', async () => {
     const t = setup()
 
