@@ -1,8 +1,14 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron'
+import { arch, version as systemName } from 'node:os'
+import { basename } from 'node:path'
+
+import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
 import type { IpcMainInvokeEvent } from 'electron'
 
 import type { CaptureSource, IpcChannel, IpcPayload, IpcResult, SourceKind } from '../../shared/ipc'
+import type { HotkeyAction } from '../../shared/settings'
 import { IPC_CHANNELS, IPC_EVENTS } from '../../shared/ipc-channels'
+import type { Library } from '../library/library'
+import type { Recovery } from '../recording/recovery'
 import type { RecordingService } from '../recording/service'
 import type { SettingsStore } from '../settings/store'
 import type { Desktop } from '../ui/desktop'
@@ -16,6 +22,11 @@ type Dependencies = {
   listSources: (kind: SourceKind) => Promise<CaptureSource[]>
   recording: RecordingService
   homeWindow: () => BrowserWindow | null
+  library: Library
+  recovery: Recovery
+  hotkeys: { capture: (capturing: boolean) => void; failed: () => HotkeyAction[] }
+  outputFolder: () => string
+  ffmpegVersion: () => Promise<string>
 }
 
 /** Connects every channel of the contract to its handler. */
@@ -27,6 +38,11 @@ export function registerIpcHandlers({
   listSources,
   recording,
   homeWindow,
+  library,
+  recovery,
+  hotkeys,
+  outputFolder,
+  ffmpegVersion,
 }: Dependencies): void {
   const handle = <C extends IpcChannel>(
     channel: C,
@@ -130,6 +146,76 @@ export function registerIpcHandlers({
 
   handle(IPC_CHANNELS.settingsGet, () => settings.read())
   handle(IPC_CHANNELS.settingsSet, (patch) => settings.update(patch))
+  handle(IPC_CHANNELS.chooseFolder, async (_payload, event) => {
+    const window = windowOf(event)
+
+    if (window) {
+      const chosen = await dialog.showOpenDialog(window, {
+        title: 'Where should Bix save your videos?',
+        defaultPath: outputFolder(),
+        properties: ['openDirectory', 'createDirectory'],
+      })
+      const [folder] = chosen.filePaths
+
+      if (!chosen.canceled && folder !== undefined) {
+        settings.update({ outputFolder: folder })
+      }
+    }
+
+    return undefined
+  })
+  handle(IPC_CHANNELS.appAbout, async () => ({
+    electron: process.versions.electron,
+    ffmpeg: await ffmpegVersion(),
+    system: `${systemName()} (${arch()})`,
+    folder: outputFolder(),
+  }))
+  handle(IPC_CHANNELS.hotkeysCapture, (capturing) => {
+    hotkeys.capture(capturing)
+    return undefined
+  })
+  handle(IPC_CHANNELS.hotkeysFailed, () => hotkeys.failed())
+
+  /** A refusal comes back as words, not as a broken call. */
+  const outcome = async (work: Promise<string>) =>
+    work.then(
+      (name) => ({ name, error: null }),
+      (error: unknown) => ({
+        name: null,
+        error: error instanceof Error ? error.message : 'It could not be done',
+      }),
+    )
+
+  handle(IPC_CHANNELS.libraryList, () => library.list())
+  handle(IPC_CHANNELS.libraryDetails, (name) => library.details(name))
+  handle(IPC_CHANNELS.libraryRename, ({ name, to }) => outcome(library.rename(name, to)))
+  handle(IPC_CHANNELS.libraryTrash, async (name) => {
+    await library.trash(name)
+    return undefined
+  })
+  handle(IPC_CHANNELS.libraryPlay, async (name) => {
+    await shell.openPath(library.pathOf(name))
+    return undefined
+  })
+  handle(IPC_CHANNELS.libraryReveal, (name) => {
+    shell.showItemInFolder(library.pathOf(name))
+    return undefined
+  })
+  handle(IPC_CHANNELS.libraryCopyPath, async (name) => {
+    await clipboard.writeText(library.pathOf(name))
+    return undefined
+  })
+  handle(IPC_CHANNELS.recoveryList, () =>
+    // The folder of a running recording is not unfinished.
+    ['idle', 'done', 'failed'].includes(controller.state().phase) ? recovery.list() : [],
+  )
+  handle(IPC_CHANNELS.recoveryRepair, (id) =>
+    outcome(recovery.repair(id).then((saved) => basename(saved.path))),
+  )
+  handle(IPC_CHANNELS.recoveryDiscard, async (id) => {
+    await recovery.discard(id)
+    return undefined
+  })
 
   handle(IPC_CHANNELS.countdownFinish, (go) => {
     desktop.countdown.finish(go)
