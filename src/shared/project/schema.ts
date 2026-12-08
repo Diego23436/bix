@@ -25,20 +25,99 @@ const track = z.object({
   solo: z.boolean(),
 })
 
+/** The recorded sound tracks. */
 export const TRACKS = ['voice', 'system'] as const
 
 export type TrackName = (typeof TRACKS)[number]
+/** Every track with a volume. */
+export type MixName = TrackName | 'music'
+
+/** A sound that was added to the project. A page names the file, never a path. */
+export const assetFile = z.string().regex(/^(take|import|music)-\d{1,6}\.webm$/)
+export const assetSchema = z.object({
+  file: assetFile,
+  name: z.string().max(200),
+  durationMs: time,
+})
+
+/**
+ * A part of the voice that is replaced. `skipMs` is where in the sound this part
+ * begins: a range that spans a cut is several parts of one `group`.
+ */
+const replacement = z.object({
+  id: z.string(),
+  group: z.string(),
+  startMs: time,
+  endMs: time,
+  skipMs: time,
+  takes: z.array(assetSchema),
+  /** The file that plays. Null is the original voice. */
+  active: assetFile.nullable(),
+})
+
+export const NOISE_LEVELS = ['off', 'light', 'strong'] as const
+export const cleanSchema = z.object({ noise: z.enum(NOISE_LEVELS), level: z.boolean() })
+
+/** Music runs over the finished video and starts again when it ends. */
+const music = assetSchema.extend({
+  duckDb: z.number().int().min(0).max(24),
+  fadeInMs: time,
+  fadeOutMs: time,
+})
+
+export const TEXT_STYLES = ['title', 'subtitle', 'label', 'lower'] as const
+
+const textOverlay = z.object({
+  id: z.string(),
+  startMs: time,
+  endMs: time,
+  text: z.string().max(300),
+  style: z.enum(TEXT_STYLES),
+  /** A place of a grid of 3 by 3, from the top left. */
+  position: z.number().int().min(0).max(8),
+  fade: z.boolean(),
+})
+
+const share = z.number().min(0).max(1)
+
+/** A hidden rectangle, in shares of the picture. */
+const blur = z.object({
+  id: z.string(),
+  startMs: time,
+  endMs: time,
+  x: share,
+  y: share,
+  w: share,
+  h: share,
+  strength: z.number().int().min(1).max(3),
+})
 
 export const projectSchema = z.object({
   version: z.literal(1),
   segments: z.array(segment).min(1),
-  tracks: z.object({ voice: track, system: track }),
+  tracks: z.object({
+    voice: track,
+    system: track,
+    music: track.default({ volume: 30, muted: false, solo: false }),
+  }),
   voiceEdits: z.array(voiceEdit),
+  replacements: z.array(replacement).default([]),
+  clean: cleanSchema.default({ noise: 'off', level: false }),
+  music: music.nullable().default(null),
+  texts: z.array(textOverlay).default([]),
+  blurs: z.array(blur).default([]),
 })
 
 export type Segment = z.infer<typeof segment>
 export type VoiceEdit = z.infer<typeof voiceEdit>
 export type Track = z.infer<typeof track>
+export type Asset = z.infer<typeof assetSchema>
+export type Replacement = z.infer<typeof replacement>
+export type Clean = z.infer<typeof cleanSchema>
+export type Music = z.infer<typeof music>
+export type TextOverlay = z.infer<typeof textOverlay>
+export type TextStyle = TextOverlay['style']
+export type Blur = z.infer<typeof blur>
 export type Project = z.infer<typeof projectSchema>
 
 /** What Studio knows about the recording itself. It is not edited. */
@@ -62,8 +141,13 @@ export function newProject(durationMs: number): Project {
   return {
     version: 1,
     segments: [{ id: 's1', startMs: 0, endMs: Math.round(durationMs) }],
-    tracks: { voice: full, system: full },
+    tracks: { voice: full, system: full, music: { ...full, volume: 30 } },
     voiceEdits: [],
+    replacements: [],
+    clean: { noise: 'off', level: false },
+    music: null,
+    texts: [],
+    blurs: [],
   }
 }
 
