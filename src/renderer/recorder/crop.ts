@@ -24,9 +24,20 @@ export function createCropper(first: MediaStreamTrack, start: PictureArea, limit
   let last: VideoFrame | null = null
   let reader: ReadableStreamDefaultReader<VideoFrame> | null = null
 
-  /** The last picture again, at the time of this frame. */
-  const repeat = (timestamp: number): VideoFrame | null =>
-    last && new VideoFrame(last, { timestamp })
+  /**
+   * The last picture again, at the time of this frame. It is drawn afresh: a
+   * copy of the old frame keeps the time it was captured, and the recorder
+   * then writes nothing until a newer picture arrives.
+   */
+  const repeat = (timestamp: number): VideoFrame | null => {
+    if (last === null || paint === null) {
+      return null
+    }
+
+    paint.drawImage(last, 0, 0, output.width, output.height)
+
+    return new VideoFrame(canvas, { timestamp })
+  }
 
   const crop = (frame: VideoFrame): VideoFrame | null => {
     const size = { width: frame.displayWidth, height: frame.displayHeight }
