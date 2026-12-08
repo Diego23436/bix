@@ -45,11 +45,13 @@ export function Slider({
       className="group relative flex h-5 w-full touch-none items-center data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40"
     >
       <Radix.Track className="relative h-1 grow rounded-full bg-border">
-        <span
-          aria-hidden
-          className="absolute -top-0.5 h-2 w-px bg-muted"
-          style={{ left: `${((mark - min) / (max - min)) * 100}%` }}
-        />
+        {mark >= min && mark <= max && (
+          <span
+            aria-hidden
+            className="absolute -top-0.5 h-2 w-px bg-muted"
+            style={{ left: `${((mark - min) / (max - min)) * 100}%` }}
+          />
+        )}
         <Radix.Range className="absolute h-full rounded-full bg-accent" />
       </Radix.Track>
       <Radix.Thumb
