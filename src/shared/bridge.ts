@@ -1,12 +1,14 @@
 /** What a renderer can call, as `window.bix`. */
 import type {
   CaptureSource,
+  DiskInfo,
   IpcResult,
   Levels,
   RecordingConfig,
   RecordingState,
   SourceKind,
 } from './ipc'
+import type { Region, Settings, SettingsPatch } from './settings'
 import type { ThemePreference } from './theme'
 
 export type BixBridge = {
@@ -32,6 +34,28 @@ export type BixBridge = {
     /** The screens or windows that can be recorded, with thumbnails. */
     list: (kind: SourceKind) => Promise<CaptureSource[]>
   }
+  settings: {
+    get: () => Promise<Settings>
+    set: (patch: SettingsPatch) => Promise<Settings>
+    /** Returns a function that stops listening. */
+    onChange: (listener: (settings: Settings) => void) => () => void
+  }
+  /** The small windows that float above other apps. */
+  countdown: { finish: (go: boolean) => Promise<void> }
+  region: {
+    /** Lets the user draw on that screen. Null when cancelled. */
+    pick: (sourceId: string) => Promise<Region | null>
+    done: (rect: { x: number; y: number; width: number; height: number } | null) => Promise<void>
+  }
+  bar: {
+    setSize: (size: 'full' | 'pill') => Promise<void>
+    onAskCancel: (listener: () => void) => () => void
+  }
+  bubble: {
+    move: (dx: number, dy: number) => Promise<void>
+    release: () => Promise<void>
+  }
+  system: { disk: () => Promise<DiskInfo> }
   theme: {
     get: () => Promise<ThemePreference>
     set: (theme: ThemePreference) => Promise<void>

@@ -1,0 +1,5 @@
+/* Floating windows have no background of their own. Import after base.css. */
+html,
+body {
+  background: transparent;
+}

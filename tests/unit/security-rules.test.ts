@@ -63,11 +63,11 @@ describe('isAllowedPermission', () => {
   it('lets Bix capture the screen and the microphone', () => {
     expect(ask('display-capture', [])).toBe(true)
     expect(ask('media', ['audio'])).toBe(true)
+    // The camera bubble.
+    expect(ask('media', ['video'])).toBe(true)
   })
 
   it.each([
-    ['the camera', 'media', ['video']],
-    ['camera and microphone together', 'media', ['audio', 'video']],
     ['unnamed media', 'media', []],
     ['notifications', 'notifications', []],
     ['the location', 'geolocation', []],

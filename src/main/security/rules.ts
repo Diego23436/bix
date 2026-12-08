@@ -36,7 +36,7 @@ type PermissionRequest = {
   fromAppPage: boolean
 }
 
-/** Bix's own pages may capture the screen and sound. The camera is T19. */
+/** Bix's own pages may capture the screen, the sound and the camera. */
 export function isAllowedPermission({
   permission,
   mediaTypes,
@@ -50,7 +50,11 @@ export function isAllowedPermission({
     return true
   }
 
-  return permission === 'media' && mediaTypes.length > 0 && mediaTypes.every((t) => t === 'audio')
+  return (
+    permission === 'media' &&
+    mediaTypes.length > 0 &&
+    mediaTypes.every((type) => type === 'audio' || type === 'video')
+  )
 }
 
 const upperCaseDrive = (url: string): string =>

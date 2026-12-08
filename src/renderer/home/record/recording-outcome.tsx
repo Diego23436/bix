@@ -40,7 +40,11 @@ export function RecordingOutcome({ state }: { state: RecordingState }): React.JS
               onClick={() => {
                 useRecordSetup.getState().setSound('system', { on: false })
                 closeDialog()
-                void window.bix.recording.start(recordingConfigOf(useRecordSetup.getState()))
+                const config = recordingConfigOf(useRecordSetup.getState())
+
+                if (config) {
+                  void window.bix.recording.start(config)
+                }
               }}
             >
               Record without system sound

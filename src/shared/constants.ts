@@ -18,6 +18,13 @@ export const HOME_WINDOW = {
 export const WINDOW_BACKGROUND = { dark: '#0A0D14', light: '#F6F7FA' } as const
 
 /** Renderer windows. Each name is a folder in `src/renderer`. */
-export const RENDERER_WINDOWS = ['home', 'recorder'] as const
+export const RENDERER_WINDOWS = [
+  'home',
+  'recorder',
+  'countdown',
+  'control-bar',
+  'region',
+  'webcam',
+] as const
 
 export type RendererWindow = (typeof RENDERER_WINDOWS)[number]

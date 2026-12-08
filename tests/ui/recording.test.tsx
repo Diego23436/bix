@@ -31,6 +31,7 @@ vi.mock('../../src/renderer/audio/preview', () => ({
 }))
 
 vi.mock('../../src/renderer/audio/devices', () => ({
+  watchCameras: () => () => undefined,
   watchMicrophones: (onList: (devices: { id: string; name: string }[]) => void) => {
     onList([{ id: 'usb', name: 'USB Microphone' }])
 
@@ -158,15 +159,34 @@ describe('starting a recording', () => {
     expect(note()).toBeTruthy()
   })
 
-  it('keeps the parts that come later switched off', async () => {
+  it('keeps the part that comes later switched off', async () => {
     await ready()
 
-    for (const name of ['Camera', 'Highlight clicks', 'Hide Bix while recording']) {
-      expect(screen.getByRole('switch', { name }).hasAttribute('disabled')).toBe(true)
-    }
+    const clicks = screen.getByRole('switch', { name: 'Highlight clicks' })
+    expect(clicks.hasAttribute('disabled')).toBe(true)
+  })
 
-    expect(screen.getByRole('radio', { name: 'Region' }).hasAttribute('disabled')).toBe(true)
-    expect(screen.getByRole('button', { name: /^Countdown/ }).hasAttribute('disabled')).toBe(true)
+  it('records the drawn region in region mode', async () => {
+    const region = { displayId: '1', area: { x: 0, y: 0, width: 640, height: 360 } }
+    bridge.region.pick.mockResolvedValue(region)
+    await ready()
+    await userEvent.click(screen.getByRole('radio', { name: 'Region' }))
+    const start = screen.getByRole('button', { name: 'Start recording' })
+    expect(start.hasAttribute('disabled')).toBe(true)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Select region' }))
+    await userEvent.click(start)
+
+    expect(bridge.recording.start.mock.calls[0]?.[0].region).toEqual(region)
+  })
+
+  it('does not start when the disk is full', async () => {
+    bridge.system.disk.mockResolvedValue({ freeBytes: 4e8, level: 'full', minutes: 8 })
+    await ready()
+
+    expect(await screen.findByText('Free up space to record')).toBeTruthy()
+    const start = screen.getByRole('button', { name: 'Start recording' })
+    expect(start.hasAttribute('disabled')).toBe(true)
   })
 })
 
