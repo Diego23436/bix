@@ -10,6 +10,7 @@
  * without recording).
  *
  * The recording holds what the microphone heard, so it is deleted at the end.
+ * A run that fails keeps its files, to find out why.
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs'
@@ -320,6 +321,7 @@ let stopSeconds: number
 let clockSeconds: number
 let limitBefore: number
 let limitAfter: number
+let finished = false
 
 try {
   const app = await _electron.launch({
@@ -558,6 +560,15 @@ try {
   const report = reportText(result)
   await writeFile(join(folder, 'soak_report.md'), report)
   console.log(`\n${report}\nSaved in ${folder}`)
+  finished = true
 } finally {
-  await removeWork()
+  if (finished) {
+    await removeWork()
+  } else {
+    await endPattern()
+    console.warn(
+      `The run failed, so its files are kept: ${work}\n` +
+        'They can hold what the microphone heard. Delete the folder when you are done.',
+    )
+  }
 }
