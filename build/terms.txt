@@ -1,0 +1,25 @@
+Bix - terms of use
+
+Copyright (c) 2026 Nk Forlan. All rights reserved.
+
+1. Bix is free for personal use. You may install it and use it on your own
+   computers. The videos you make with it are yours.
+
+2. You may not sell Bix, change it, or share a changed copy of it without
+   written permission from Nk Forlan.
+
+3. Bix is provided "as is", with no warranty of any kind. Nk Forlan is not
+   responsible for lost recordings, lost data or any other damage that comes
+   from using it. Keep a copy of anything important.
+
+4. Bix works on your computer only. It sends nothing over the network.
+
+Other software inside Bix
+
+Bix includes other people's software, which keeps its own licence. These terms
+do not limit your rights under those licences.
+
+- FFmpeg (https://ffmpeg.org), under the GNU General Public License. Its
+  licence text and build information are in the installation folder, beside the
+  FFmpeg program, and its source code is available from ffmpeg.org.
+- Electron, Koffi and the other libraries, under the MIT and similar licences.

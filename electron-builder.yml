@@ -1,0 +1,35 @@
+# How `npm run dist` makes the installer.
+appId: com.nkforlan.bix
+productName: Bix
+copyright: Copyright © 2026 Nk Forlan
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**
+  - resources/**
+  - package.json
+  # Only the ffprobe program that this installer needs.
+  - '!node_modules/ffprobe-static/bin/{darwin,linux}/**'
+  - '!node_modules/ffprobe-static/bin/win32/ia32/**'
+  - '!node_modules/koffi/doc/**'
+# Programs and native libraries cannot run from inside the archive.
+asarUnpack:
+  - node_modules/ffmpeg-static/**
+  - node_modules/ffprobe-static/**
+  - node_modules/koffi/**
+  - node_modules/@koromix/**
+npmRebuild: false
+publish: null
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.png
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  license: build/terms.txt
+  artifactName: ${productName} Setup ${version}.${ext}
+  shortcutName: Bix
