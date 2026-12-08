@@ -17,7 +17,36 @@ export const idle: RecordingState = {
 
 export function installFakeBridge() {
   const bridge = {
-    app: { getVersion: vi.fn(() => Promise.resolve('9.8.7')) },
+    app: {
+      getVersion: vi.fn(() => Promise.resolve('9.8.7')),
+      about: vi.fn<BixBridge['app']['about']>(() =>
+        Promise.resolve({ electron: '1', ffmpeg: '2', system: 'Test', folder: 'Videos' }),
+      ),
+    },
+    library: {
+      list: vi.fn<BixBridge['library']['list']>(() => Promise.resolve([])),
+      details: vi.fn<BixBridge['library']['details']>(() =>
+        Promise.resolve({ durationMs: 61_000, thumbnail: null }),
+      ),
+      rename: vi.fn<BixBridge['library']['rename']>(() =>
+        Promise.resolve({ name: 'a.mp4', error: null }),
+      ),
+      trash: vi.fn<BixBridge['library']['trash']>(() => Promise.resolve()),
+      play: vi.fn<BixBridge['library']['play']>(() => Promise.resolve()),
+      reveal: vi.fn<BixBridge['library']['reveal']>(() => Promise.resolve()),
+      copyPath: vi.fn<BixBridge['library']['copyPath']>(() => Promise.resolve()),
+    },
+    recovery: {
+      list: vi.fn<BixBridge['recovery']['list']>(() => Promise.resolve([])),
+      repair: vi.fn<BixBridge['recovery']['repair']>(() =>
+        Promise.resolve({ name: 'a.mp4', error: null }),
+      ),
+      discard: vi.fn<BixBridge['recovery']['discard']>(() => Promise.resolve()),
+    },
+    hotkeys: {
+      capture: vi.fn<BixBridge['hotkeys']['capture']>(() => Promise.resolve()),
+      failed: vi.fn<BixBridge['hotkeys']['failed']>(() => Promise.resolve([])),
+    },
     recording: {
       start: vi.fn<BixBridge['recording']['start']>(() => Promise.resolve()),
       pause: vi.fn(() => Promise.resolve()),
@@ -35,9 +64,13 @@ export function installFakeBridge() {
       list: vi.fn<BixBridge['sources']['list']>(() => Promise.resolve([])),
     },
     settings: {
-      get: vi.fn<BixBridge['settings']['get']>(() => Promise.resolve(DEFAULT_SETTINGS)),
+      // The welcome steps are over, so they cover nothing.
+      get: vi.fn<BixBridge['settings']['get']>(() =>
+        Promise.resolve({ ...DEFAULT_SETTINGS, firstRunDone: true }),
+      ),
       set: vi.fn<BixBridge['settings']['set']>(() => Promise.resolve(DEFAULT_SETTINGS)),
       onChange: vi.fn<BixBridge['settings']['onChange']>(() => () => undefined),
+      chooseFolder: vi.fn(() => Promise.resolve()),
     },
     countdown: { finish: vi.fn(() => Promise.resolve()) },
     region: {

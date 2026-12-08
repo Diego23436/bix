@@ -27,6 +27,25 @@ function listen(channel: string, listener: (value: never) => void): () => void {
 const bridge: BixBridge = {
   app: {
     getVersion: () => invoke(IPC_CHANNELS.appVersion),
+    about: () => invoke(IPC_CHANNELS.appAbout),
+  },
+  library: {
+    list: () => invoke(IPC_CHANNELS.libraryList),
+    details: (name) => invoke(IPC_CHANNELS.libraryDetails, name),
+    rename: (name, to) => invoke(IPC_CHANNELS.libraryRename, { name, to }),
+    trash: (name) => invoke(IPC_CHANNELS.libraryTrash, name),
+    play: (name) => invoke(IPC_CHANNELS.libraryPlay, name),
+    reveal: (name) => invoke(IPC_CHANNELS.libraryReveal, name),
+    copyPath: (name) => invoke(IPC_CHANNELS.libraryCopyPath, name),
+  },
+  recovery: {
+    list: () => invoke(IPC_CHANNELS.recoveryList),
+    repair: (id) => invoke(IPC_CHANNELS.recoveryRepair, id),
+    discard: (id) => invoke(IPC_CHANNELS.recoveryDiscard, id),
+  },
+  hotkeys: {
+    capture: (capturing) => invoke(IPC_CHANNELS.hotkeysCapture, capturing),
+    failed: () => invoke(IPC_CHANNELS.hotkeysFailed),
   },
   recording: {
     start: (config) => invoke(IPC_CHANNELS.recStart, config),
@@ -48,6 +67,7 @@ const bridge: BixBridge = {
     get: () => invoke(IPC_CHANNELS.settingsGet),
     set: (patch) => invoke(IPC_CHANNELS.settingsSet, patch),
     onChange: (listener) => listen(IPC_EVENTS.settingsChanged, listener),
+    chooseFolder: () => invoke(IPC_CHANNELS.chooseFolder),
   },
   countdown: {
     finish: (go) => invoke(IPC_CHANNELS.countdownFinish, go),
