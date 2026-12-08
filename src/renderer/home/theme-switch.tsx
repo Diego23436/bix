@@ -22,6 +22,11 @@ export function ThemeSwitch(): React.JSX.Element {
 
   useEffect(() => {
     void window.bix.theme.get().then(setTheme)
+
+    // The Settings page can change it too.
+    return window.bix.settings.onChange((settings) => {
+      setTheme(settings.theme)
+    })
   }, [])
 
   return (

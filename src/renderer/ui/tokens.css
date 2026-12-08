@@ -36,6 +36,16 @@
   --scrim: rgba(0, 0, 0, 0.5);
   --badge-scrim: rgba(0, 0, 0, 0.72);
 
+  /* The theme pictures in Settings keep their colours in both themes. */
+  --mini-dark-bg: #0a0d14;
+  --mini-dark-window: #11151e;
+  --mini-dark-line: #232a38;
+  --mini-dark-text: #e9ecf3;
+  --mini-light-bg: #f6f7fa;
+  --mini-light-window: #ffffff;
+  --mini-light-line: #dfe4ec;
+  --mini-light-text: #0e1220;
+
   --logo-from: #5a8bff;
   --logo-via: #2f6bff;
   --logo-to: #1f4fd6;
