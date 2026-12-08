@@ -1,5 +1,5 @@
 /** What the user is told when a recording ends. */
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import type { RecordingState } from '../../../shared/ipc'
 import { Button } from '../../ui/button'
@@ -7,6 +7,24 @@ import { Dialog } from '../../ui/dialog'
 import { Toast } from '../../ui/toast'
 import { lengthText, sizeText } from './format'
 import { recordingConfigOf, useRecordSetup } from './setup-store'
+
+/** A picture of the new video, when it is ready. */
+function SavedPicture({ name }: { name: string }): React.JSX.Element | null {
+  const [picture, setPicture] = useState<string | null>(null)
+
+  useEffect(() => {
+    window.bix.library.details(name).then(
+      (details) => {
+        setPicture(details.thumbnail)
+      },
+      (error: unknown) => {
+        console.warn('Bix could not read the new video', error)
+      },
+    )
+  }, [name])
+
+  return picture ? <img src={picture} alt="" className="w-24 rounded-md" /> : null
+}
 
 /** Mount with a new `key` for each outcome, so nothing stays dismissed. */
 export function RecordingOutcome({ state }: { state: RecordingState }): React.JSX.Element | null {
@@ -75,6 +93,7 @@ export function RecordingOutcome({ state }: { state: RecordingState }): React.JS
           <Toast
             title="Recording saved"
             name={saved.name}
+            picture={<SavedPicture name={saved.name} />}
             detail={`${lengthText(saved.durationMs)} · ${sizeText(saved.bytes)}`}
             onDismiss={dismissToast}
             actions={

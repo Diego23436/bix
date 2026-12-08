@@ -150,7 +150,9 @@ try {
       await page.setViewportSize(size)
       await page.goto(homeUrl)
       // The page remembers its mode, so each round starts from Screen again.
-      await page.evaluate(`window.bix.settings.set({ theme: '${theme}', mode: 'screen' })`)
+      await page.evaluate(
+        `window.bix.settings.set({ theme: '${theme}', mode: 'screen', firstRunDone: true })`,
+      )
       await page.reload()
       await page.getByRole('radio', { name: 'Display 1' }).waitFor()
       await save(page, `record-${suffix}`)
