@@ -10,9 +10,14 @@ import { soundArgs } from './commands'
 /** In a packaged app programs live outside the archive. */
 const unpacked = (path: string): string => path.replace('app.asar', 'app.asar.unpacked')
 
-function run(program: string, args: string[], onOutput?: (text: string) => void): Promise<string> {
+function run(
+  program: string,
+  args: string[],
+  onOutput?: (text: string) => void,
+  signal?: AbortSignal,
+): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = spawn(unpacked(program), args, { windowsHide: true })
+    const child = spawn(unpacked(program), args, { windowsHide: true, signal })
     let output = ''
     let errors = ''
 
@@ -53,6 +58,7 @@ export async function ffmpegVersion(): Promise<string> {
 export async function runFfmpeg(
   args: string[],
   onTime?: (milliseconds: number) => void,
+  signal?: AbortSignal,
 ): Promise<void> {
   if (ffmpegPath === null) {
     throw new Error('FFmpeg is missing from this installation')
@@ -69,6 +75,7 @@ export async function runFfmpeg(
         onTime?.(Number(last) / 1000)
       }
     },
+    signal,
   )
 }
 
@@ -169,11 +176,13 @@ export type Probe = {
   durationMs: number
   videoCodec: string | null
   audioCodec: string | null
+  width?: number
+  height?: number
 }
 
 type ProbeOutput = {
   format?: { duration?: string }
-  streams?: Array<{ codec_type?: string; codec_name?: string }>
+  streams?: Array<{ codec_type?: string; codec_name?: string; width?: number; height?: number }>
 }
 
 export async function probe(file: string): Promise<Probe> {
@@ -190,9 +199,12 @@ export async function probe(file: string): Promise<Probe> {
   const codec = (type: string): string | null =>
     streams.find((stream) => stream.codec_type === type)?.codec_name ?? null
 
+  const picture = streams.find((stream) => stream.codec_type === 'video')
+
   return {
     durationMs: Math.round(Number(format?.duration ?? 0) * 1000),
     videoCodec: codec('video'),
     audioCodec: codec('audio'),
+    ...(picture?.width && picture.height ? { width: picture.width, height: picture.height } : {}),
   }
 }
