@@ -46,14 +46,14 @@ export function createTray(actions: Actions) {
           : []),
         {
           label: active ? 'Stop and save' : 'Start recording',
-          accelerator: hotkeys.toggle,
+          ...(hotkeys.toggle ? { accelerator: hotkeys.toggle } : {}),
           registerAccelerator: false,
           enabled: phase !== 'starting' && phase !== 'saving',
           click: actions.toggle,
         },
         {
           label: phase === 'paused' ? 'Resume' : 'Pause',
-          accelerator: hotkeys.pause,
+          ...(hotkeys.pause ? { accelerator: hotkeys.pause } : {}),
           registerAccelerator: false,
           enabled: active,
           click: actions.pause,

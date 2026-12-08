@@ -31,13 +31,16 @@ export function createHomeWindowOptions(
 export function createHomeWindow(
   preloadPath: string,
   devServerUrl: string | undefined,
+  visible = true,
 ): BrowserWindow {
   const window = new BrowserWindow(
     createHomeWindowOptions(preloadPath, nativeTheme.shouldUseDarkColors),
   )
 
   window.once('ready-to-show', () => {
-    window.show()
+    if (visible) {
+      window.show()
+    }
   })
 
   const followTheme = (): void => {

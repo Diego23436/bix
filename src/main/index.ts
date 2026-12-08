@@ -9,6 +9,7 @@ import {
   dialog,
   globalShortcut,
   nativeTheme,
+  Notification,
   powerMonitor,
   screen,
   shell,
@@ -17,9 +18,14 @@ import {
 import type { CaptureSource, RecordingConfig, RecordingState, SourceKind } from '../shared/ipc'
 import { IPC_EVENTS } from '../shared/ipc-channels'
 import { configFromSettings } from '../shared/settings'
+import type { HotkeyAction } from '../shared/settings'
 import { demoSources } from './capture/demo-sources'
 import { listSources } from './capture/sources'
+import { ffmpegVersion, grabFrame, probe } from './ffmpeg/run'
 import { registerIpcHandlers } from './ipc/register'
+import { createLibrary } from './library/library'
+import { finalise } from './recording/finalise'
+import { createRecovery } from './recording/recovery'
 import { createRecordingService } from './recording/service'
 import { createStartFlow } from './recording/start-flow'
 import { rendererRoot } from './renderer-entry'
@@ -31,6 +37,9 @@ import { watchSleep } from './system/sleep-guard'
 import { createTray } from './system/tray'
 import { createDesktop } from './ui/desktop'
 import { createHomeWindow } from './windows/home'
+
+/** Started by the system at sign-in: wait quietly next to the clock. */
+const quietStart = process.argv.includes('--hidden')
 
 const preloadPath = join(__dirname, '../preload/index.js')
 const recorderPreloadPath = join(__dirname, '../preload/recorder.js')
@@ -56,7 +65,7 @@ let homeWindow: BrowserWindow | null = null
 let isBusy = (): boolean => false
 
 function openHomeWindow(): BrowserWindow {
-  const window = createHomeWindow(preloadPath, devServerUrl)
+  const window = createHomeWindow(preloadPath, devServerUrl, !quietStart)
   homeWindow = window
 
   // Closing during a recording only puts Home away: the bar and tray stay.
@@ -86,6 +95,8 @@ function showHome(): void {
 }
 
 function start(): void {
+  // Windows needs a name for the app before it shows its notifications.
+  app.setAppUserModelId('com.nkforlan.bix')
   const rendererRootUrl = pathToFileURL(rendererRoot()).href
   const isAppUrl = (url: string): boolean => isAppPage(url, rendererRootUrl, devServerUrl)
   lockDownApp(devServerUrl, isAppUrl)
@@ -179,13 +190,26 @@ function start(): void {
       app.quit()
     },
   })
+  let lastPhase = controller.state().phase
   report = (state) => {
     desktop.onState(state)
     tray.update(state, settings.read().hotkeys)
+
+    // With Home out of sight, the system says that the video is there.
+    const hidden = !homeWindow?.isVisible() || homeWindow.isMinimized()
+
+    if (state.phase === 'done' && lastPhase !== 'done' && state.saved && hidden) {
+      const note = new Notification({ title: 'Recording saved', body: state.saved.name })
+      note.on('click', showHome)
+      note.show()
+    }
+
+    lastPhase = state.phase
   }
 
+  let failedKeys: HotkeyAction[] = []
   const registerKeys = (): void => {
-    const failed = registerHotkeys(globalShortcut, settings.read().hotkeys, {
+    failedKeys = registerHotkeys(globalShortcut, settings.read().hotkeys, {
       toggle,
       pause,
       mic: () => {
@@ -204,8 +228,8 @@ function start(): void {
       },
     })
 
-    if (failed.length > 0) {
-      console.warn('These shortcuts are taken by another app:', failed.join(', '))
+    if (failedKeys.length > 0) {
+      console.warn('These shortcuts are taken by another app:', failedKeys.join(', '))
     }
   }
 
@@ -219,9 +243,19 @@ function start(): void {
       tray.update(controller.state(), settings.read().hotkeys)
     }
   }
+  // Only an installed Bix may start with the computer.
+  const followStartup = (): void => {
+    if (app.isPackaged) {
+      app.setLoginItemSettings({
+        openAtLogin: settings.read().startWithSystem,
+        args: ['--hidden'],
+      })
+    }
+  }
   settings.onChange((next) => {
     broadcast(IPC_EVENTS.settingsChanged, next)
     followHotkeys()
+    followStartup()
   })
   followHotkeys()
 
@@ -233,6 +267,30 @@ function start(): void {
     desktop,
     start: startRecording,
     listSources: demo ? (kind) => Promise.resolve(demoSources(kind)) : realSources,
+    library: createLibrary({
+      folder: outputFolder,
+      cache: join(app.getPath('userData'), 'thumbnails'),
+      duration: async (file) => (await probe(file)).durationMs,
+      grab: grabFrame,
+      trash: (file) => shell.trashItem(file),
+    }),
+    recovery: createRecovery({
+      root: join(app.getPath('userData'), 'sessions'),
+      outputFolder,
+      finalise,
+    }),
+    hotkeys: {
+      capture: (capturing) => {
+        if (capturing) {
+          globalShortcut.unregisterAll()
+        } else {
+          registerKeys()
+        }
+      },
+      failed: () => failedKeys,
+    },
+    outputFolder,
+    ffmpegVersion,
   })
   openHomeWindow().once('ready-to-show', () => {
     desktop.syncBubble()
