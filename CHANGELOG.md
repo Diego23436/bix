@@ -4,6 +4,21 @@ All notable changes to Bix are written here.
 
 ## [Unreleased]
 
+## [0.7.0]
+
+### Added
+
+- Bix Studio, the editor. Open a recording from the library or from the
+  "Recording saved" message.
+- Preview with a timeline: video pictures, sound waves, zoom and snapping.
+- Split, trim by dragging the edge of a clip, and delete a clip or a range.
+  Undo and redo everything.
+- Voice and system sound each have their own volume, mute and solo. Mute,
+  change the volume or fade the voice in a part of the video.
+- Export a new MP4 at the source size, 1080p or 720p, with progress and
+  cancel. The original is never changed.
+- Your edits are saved as you work. Press ? to see the keyboard shortcuts.
+
 ## [0.6.0]
 
 ### Added
