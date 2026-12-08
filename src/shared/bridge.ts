@@ -1,19 +1,47 @@
 /** What a renderer can call, as `window.bix`. */
 import type {
+  About,
   CaptureSource,
   DiskInfo,
+  FileOutcome,
   IpcResult,
   Levels,
+  LibraryDetails,
+  LibraryItem,
   RecordingConfig,
   RecordingState,
   SourceKind,
+  Unfinished,
 } from './ipc'
-import type { Region, Settings, SettingsPatch } from './settings'
+import type { HotkeyAction, Region, Settings, SettingsPatch } from './settings'
 import type { ThemePreference } from './theme'
 
 export type BixBridge = {
   app: {
     getVersion: () => Promise<IpcResult<'app:version'>>
+    about: () => Promise<About>
+  }
+  /** The recordings in the output folder, always named by file. */
+  library: {
+    list: () => Promise<LibraryItem[]>
+    details: (name: string) => Promise<LibraryDetails>
+    rename: (name: string, to: string) => Promise<FileOutcome>
+    trash: (name: string) => Promise<void>
+    play: (name: string) => Promise<void>
+    reveal: (name: string) => Promise<void>
+    copyPath: (name: string) => Promise<void>
+  }
+  /** Recordings that were interrupted before they were saved. */
+  recovery: {
+    list: () => Promise<Unfinished[]>
+    repair: (id: string) => Promise<FileOutcome>
+    discard: (id: string) => Promise<void>
+  }
+  hotkeys: {
+    /** While the user presses new keys, no shortcut may fire. */
+    capture: (capturing: boolean) => Promise<void>
+    /** The actions whose keys another app has. */
+    failed: () => Promise<HotkeyAction[]>
   }
   recording: {
     start: (config: RecordingConfig) => Promise<void>
@@ -39,6 +67,8 @@ export type BixBridge = {
     set: (patch: SettingsPatch) => Promise<Settings>
     /** Returns a function that stops listening. */
     onChange: (listener: (settings: Settings) => void) => () => void
+    /** Asks for the folder where videos are saved. */
+    chooseFolder: () => Promise<void>
   }
   /** The small windows that float above other apps. */
   countdown: { finish: (go: boolean) => Promise<void> }

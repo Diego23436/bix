@@ -7,7 +7,7 @@ import { z } from 'zod'
 
 import { IPC_CHANNELS } from './ipc-channels'
 import { PHASES, PRESET_NAMES, STREAMS } from './recording'
-import { regionSchema, settingsPatch, settingsSchema } from './settings'
+import { HOTKEY_ACTIONS, regionSchema, settingsPatch, settingsSchema } from './settings'
 import { THEME_PREFERENCES } from './theme'
 
 const nothing = z.undefined()
@@ -66,6 +66,40 @@ const diskStatus = z.object({
 
 export type DiskInfo = z.infer<typeof diskStatus>
 
+const fileName = z.string().min(1).max(255)
+const sessionId = z.string().regex(/^[\w-]+$/)
+
+const libraryItem = z.object({
+  name: fileName,
+  bytes: z.number().nonnegative(),
+  modifiedMs: z.number(),
+})
+const libraryDetails = z.object({
+  durationMs: z.number().nonnegative(),
+  thumbnail: picture.nullable(),
+})
+/** Either the file that now exists, or why it could not be done. */
+const fileOutcome = z.object({ name: fileName.nullable(), error: z.string().nullable() })
+const unfinished = z.object({
+  id: sessionId,
+  startedAt: z.string(),
+  elapsedMs: z.number().nonnegative(),
+  bytes: z.number().nonnegative(),
+})
+const about = z.object({
+  electron: z.string(),
+  ffmpeg: z.string(),
+  system: z.string(),
+  /** Where videos are saved now. */
+  folder: z.string(),
+})
+
+export type LibraryItem = z.infer<typeof libraryItem>
+export type LibraryDetails = z.infer<typeof libraryDetails>
+export type FileOutcome = z.infer<typeof fileOutcome>
+export type Unfinished = z.infer<typeof unfinished>
+export type About = z.infer<typeof about>
+
 /** A rectangle drawn on the region overlay, in the page's own pixels. */
 const drawnRect = z.object({
   x: z.number(),
@@ -113,7 +147,28 @@ export const ipcContract = {
   [IPC_CHANNELS.themeGet]: { payload: nothing, result: theme },
   [IPC_CHANNELS.themeSet]: { payload: theme, result: nothing },
   [IPC_CHANNELS.settingsGet]: { payload: nothing, result: settingsSchema },
-  [IPC_CHANNELS.settingsSet]: { payload: settingsPatch, result: settingsSchema },
+  // The folder is only ever chosen in the system's own window.
+  [IPC_CHANNELS.settingsSet]: {
+    payload: settingsPatch.omit({ outputFolder: true }),
+    result: settingsSchema,
+  },
+  [IPC_CHANNELS.chooseFolder]: { payload: nothing, result: nothing },
+  [IPC_CHANNELS.appAbout]: { payload: nothing, result: about },
+  [IPC_CHANNELS.hotkeysCapture]: { payload: z.boolean(), result: nothing },
+  [IPC_CHANNELS.hotkeysFailed]: { payload: nothing, result: z.array(z.enum(HOTKEY_ACTIONS)) },
+  [IPC_CHANNELS.libraryList]: { payload: nothing, result: z.array(libraryItem) },
+  [IPC_CHANNELS.libraryDetails]: { payload: fileName, result: libraryDetails },
+  [IPC_CHANNELS.libraryRename]: {
+    payload: z.object({ name: fileName, to: z.string().max(255) }),
+    result: fileOutcome,
+  },
+  [IPC_CHANNELS.libraryTrash]: { payload: fileName, result: nothing },
+  [IPC_CHANNELS.libraryPlay]: { payload: fileName, result: nothing },
+  [IPC_CHANNELS.libraryReveal]: { payload: fileName, result: nothing },
+  [IPC_CHANNELS.libraryCopyPath]: { payload: fileName, result: nothing },
+  [IPC_CHANNELS.recoveryList]: { payload: nothing, result: z.array(unfinished) },
+  [IPC_CHANNELS.recoveryRepair]: { payload: sessionId, result: fileOutcome },
+  [IPC_CHANNELS.recoveryDiscard]: { payload: sessionId, result: nothing },
   [IPC_CHANNELS.countdownFinish]: { payload: z.boolean(), result: nothing },
   [IPC_CHANNELS.regionPick]: {
     payload: z.string().startsWith('screen:'),
