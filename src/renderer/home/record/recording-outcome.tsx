@@ -62,7 +62,7 @@ export function RecordingOutcome({ state }: { state: RecordingState }): React.JS
           open={dialog}
           onClose={closeDialog}
           title="The recording stopped early"
-          description={`${notice} What was recorded is saved.`}
+          description={notice}
           safeLabel="OK"
         />
       )}

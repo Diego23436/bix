@@ -212,8 +212,33 @@ describe('recording controller', () => {
     expect(t.finalise).toHaveBeenCalled()
     expect(t.controller.state()).toMatchObject({
       phase: 'done',
-      notice: 'The window you were recording was closed.',
+      notice: 'The window you were recording was closed. What was recorded is saved.',
     })
+  })
+
+  it('stops and saves when the computer goes to sleep', async () => {
+    const t = setup()
+    await t.controller.start(config)
+
+    await t.controller.sleep()
+
+    expect(t.recorder.stop).toHaveBeenCalled()
+    expect(t.finalise).toHaveBeenCalled()
+    expect(t.controller.state()).toMatchObject({
+      phase: 'done',
+      notice: 'Recording stopped when the computer went to sleep. It was saved.',
+    })
+  })
+
+  it('gives up a recording that had not begun when the computer goes to sleep', async () => {
+    const t = setup()
+    const starting = t.controller.start(config)
+
+    await t.controller.sleep()
+    await starting
+
+    expect(t.controller.state().phase).toBe('idle')
+    expect(t.finalise).not.toHaveBeenCalled()
   })
 
   it('fails, but keeps the files, when the video cannot be saved', async () => {

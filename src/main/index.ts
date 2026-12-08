@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import { app, BrowserWindow, desktopCapturer, nativeTheme, screen } from 'electron'
+import { app, BrowserWindow, desktopCapturer, nativeTheme, powerMonitor, screen } from 'electron'
 
 import type { CaptureSource, SourceKind } from '../shared/ipc'
 import { IPC_EVENTS } from '../shared/ipc-channels'
@@ -12,6 +12,7 @@ import { registerIpcHandlers } from './ipc/register'
 import { rendererRoot } from './renderer-entry'
 import { lockDownApp } from './security/lockdown'
 import { isAppPage } from './security/rules'
+import { watchSleep } from './system/sleep-guard'
 import { createThemeStore } from './theme-store'
 import { createHomeWindow } from './windows/home'
 
@@ -104,6 +105,15 @@ if (!isFirstInstance) {
         listSources: demo ? (kind) => Promise.resolve(demoSources(kind)) : realSources,
       })
       openHomeWindow()
+      watchSleep({
+        power: powerMonitor,
+        controller: recording.controller,
+        showWindow: () => {
+          homeWindow?.restore()
+          homeWindow?.show()
+          homeWindow?.focus()
+        },
+      })
     },
     (error: unknown) => {
       console.error('Bix could not start', error)
