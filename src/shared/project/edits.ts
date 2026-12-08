@@ -5,7 +5,7 @@
  * "Output" time is what the user sees on the timeline, after the cuts.
  * "Source" time is the place in the recording.
  */
-import type { Project, Segment, Track, TrackName, VoiceEdit } from './schema'
+import type { MixName, Project, Segment, Track, VoiceEdit } from './schema'
 
 /** A shorter part cannot be seen or heard. */
 export const MIN_PART_MS = 100
@@ -73,7 +73,7 @@ export function sourceRanges(project: Project, range: Range): Range[] {
   })
 }
 
-const nextId = (items: ReadonlyArray<{ id: string }>, prefix: string): string => {
+export const nextId = (items: ReadonlyArray<{ id: string }>, prefix: string): string => {
   const numbers = items.map((item) => Number(item.id.slice(prefix.length)) || 0)
 
   return `${prefix}${Math.max(0, ...numbers) + 1}`
@@ -182,7 +182,7 @@ export function trim(
   }
 }
 
-export function setTrack(project: Project, name: TrackName, changes: Partial<Track>): Project {
+export function setTrack(project: Project, name: MixName, changes: Partial<Track>): Project {
   const now = project.tracks[name]
   const next = { ...now, ...changes }
 
@@ -192,7 +192,7 @@ export function setTrack(project: Project, name: TrackName, changes: Partial<Tra
 }
 
 /** How loud a track plays, from 0 to 2, with mute and solo. */
-export function trackGain(project: Project, name: TrackName): number {
+export function trackGain(project: Project, name: MixName): number {
   const { muted, solo, volume } = project.tracks[name]
   const otherSolo = Object.values(project.tracks).some((track) => track.solo)
 
