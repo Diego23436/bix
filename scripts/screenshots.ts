@@ -13,6 +13,7 @@ import { _electron } from 'playwright'
 import type { ElectronApplication, Page } from 'playwright'
 
 import { IPC_EVENTS } from '../src/shared/ipc-channels.ts'
+import { DEMO_NAME, makeDemoRecording } from './demo-recording.ts'
 import { upperCaseDriveLetter } from './drive-letter.ts'
 
 const root = upperCaseDriveLetter(process.cwd())
@@ -73,6 +74,34 @@ async function save(page: Page, name: string): Promise<void> {
   console.log(`saved ${name}.png`)
 }
 
+/** Studio on the made-up recording, with one cut and a title. */
+async function studioPicture(home: Page, app: ElectronApplication, suffix: string) {
+  const opened = app.waitForEvent('window')
+  await home.evaluate(`window.bix.studio.open('${DEMO_NAME}')`)
+  const page = await opened
+  await page.emulateMedia({ colorScheme: null })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.getByRole('slider', { name: 'Ruler' }).waitFor()
+  // The pictures of the video and the sound waves take a moment.
+  await page.waitForTimeout(4000)
+
+  if ((await page.locator('[data-clip]').count()) === 1) {
+    for (let second = 0; second < 30; second += 1) {
+      await page.keyboard.press('Shift+ArrowRight')
+    }
+
+    await page.keyboard.press('s')
+    await page.getByRole('button', { name: 'Text', exact: true }).click()
+    await page.getByRole('textbox', { name: 'Text on the video' }).fill('Modulus and argument')
+  } else {
+    await page.getByRole('button', { name: 'Modulus and argument' }).click()
+  }
+
+  await page.getByRole('status').getByText('Saved').waitFor()
+  await save(page, `studio-${suffix}`)
+  await page.close()
+}
+
 /** States of a recording, made up so that nothing is really recorded. */
 const BASE = {
   elapsedMs: 768_000,
@@ -121,9 +150,15 @@ build()
 mkdirSync(folder, { recursive: true })
 
 const profile = mkdtempSync(join(tmpdir(), 'bix-screenshots-'))
+const videos = join(profile, 'videos')
+makeDemoRecording(videos)
 const app = await _electron.launch({
   args: [root, `--user-data-dir=${profile}`, '--force-device-scale-factor=1'],
-  env: { ...(process.env as Record<string, string>), BIX_DEMO: '1' },
+  env: {
+    ...(process.env as Record<string, string>),
+    BIX_DEMO: '1',
+    BIX_OUTPUT_FOLDER: videos,
+  },
 })
 const problems: string[] = []
 
@@ -164,6 +199,8 @@ try {
       await save(page, `record-window-${suffix}`)
 
       if (size === sizes[0]) {
+        await studioPicture(page, app, suffix)
+        await page.reload()
         await page.getByRole('radio', { name: 'Screen', exact: true }).click()
         await recordingStates(page, app, suffix)
       }
