@@ -36,6 +36,19 @@ export function installFakeBridge() {
       reveal: vi.fn<BixBridge['library']['reveal']>(() => Promise.resolve()),
       copyPath: vi.fn<BixBridge['library']['copyPath']>(() => Promise.resolve()),
     },
+    studio: {
+      open: vi.fn<BixBridge['studio']['open']>(() => Promise.resolve()),
+      load: vi.fn<BixBridge['studio']['load']>(() => new Promise(() => undefined)),
+      save: vi.fn<BixBridge['studio']['save']>(() => Promise.resolve()),
+      strip: vi.fn<BixBridge['studio']['strip']>(() => new Promise(() => undefined)),
+      peaks: vi.fn<BixBridge['studio']['peaks']>(() => Promise.resolve([])),
+      export: vi.fn<BixBridge['studio']['export']>(() =>
+        Promise.resolve({ name: 'a (edited).mp4', error: null }),
+      ),
+      cancelExport: vi.fn(() => Promise.resolve()),
+      showExport: vi.fn<BixBridge['studio']['showExport']>(() => Promise.resolve()),
+      onProgress: vi.fn<BixBridge['studio']['onProgress']>(() => () => undefined),
+    },
     recovery: {
       list: vi.fn<BixBridge['recovery']['list']>(() => Promise.resolve([])),
       repair: vi.fn<BixBridge['recovery']['repair']>(() =>

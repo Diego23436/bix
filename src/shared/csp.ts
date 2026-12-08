@@ -10,7 +10,7 @@ export function contentSecurityPolicy(mode: 'build' | 'dev'): string {
     `script-src 'self'${inline}`,
     `style-src 'self'${inline}`,
     "img-src 'self' data: blob:",
-    "media-src 'self' blob:",
+    "media-src 'self' blob: bix-media:",
     "font-src 'self'",
     "connect-src 'self'",
     "object-src 'none'",

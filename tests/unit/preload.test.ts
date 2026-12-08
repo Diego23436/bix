@@ -36,6 +36,7 @@ describe('preload', () => {
     expect(Object.keys(bridge)).toEqual([
       'app',
       'library',
+      'studio',
       'recovery',
       'hotkeys',
       'recording',

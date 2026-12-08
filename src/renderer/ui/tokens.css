@@ -97,6 +97,11 @@
   --color-window-close: var(--window-close);
   --color-scrim: var(--scrim);
   --color-badge-scrim: var(--badge-scrim);
+  --color-track-video: var(--track-video);
+  --color-track-voice: var(--track-voice);
+  --color-track-system: var(--track-system);
+  --color-track-music: var(--track-music);
+  --color-track-text: var(--track-text);
 
   --font-sans: 'Inter Variable', system-ui, sans-serif;
 

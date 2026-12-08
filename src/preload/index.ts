@@ -38,6 +38,17 @@ const bridge: BixBridge = {
     reveal: (name) => invoke(IPC_CHANNELS.libraryReveal, name),
     copyPath: (name) => invoke(IPC_CHANNELS.libraryCopyPath, name),
   },
+  studio: {
+    open: (name) => invoke(IPC_CHANNELS.studioOpen, name),
+    load: () => invoke(IPC_CHANNELS.studioLoad),
+    save: (project) => invoke(IPC_CHANNELS.studioSave, project),
+    strip: () => invoke(IPC_CHANNELS.studioStrip),
+    peaks: (track) => invoke(IPC_CHANNELS.studioPeaks, track),
+    export: (project, size) => invoke(IPC_CHANNELS.studioExport, { project, size }),
+    cancelExport: () => invoke(IPC_CHANNELS.studioCancelExport),
+    showExport: (how) => invoke(IPC_CHANNELS.studioShowExport, how),
+    onProgress: (listener) => listen(IPC_EVENTS.studioProgress, listener),
+  },
   recovery: {
     list: () => invoke(IPC_CHANNELS.recoveryList),
     repair: (id) => invoke(IPC_CHANNELS.recoveryRepair, id),

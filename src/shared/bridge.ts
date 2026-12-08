@@ -3,6 +3,7 @@ import type {
   About,
   CaptureSource,
   DiskInfo,
+  ExportChoice,
   FileOutcome,
   IpcResult,
   Levels,
@@ -11,8 +12,11 @@ import type {
   RecordingConfig,
   RecordingState,
   SourceKind,
+  StripInfo,
+  StudioData,
   Unfinished,
 } from './ipc'
+import type { Project, TrackName } from './project/schema'
 import type { HotkeyAction, Region, Settings, SettingsPatch } from './settings'
 import type { ThemePreference } from './theme'
 
@@ -30,6 +34,19 @@ export type BixBridge = {
     play: (name: string) => Promise<void>
     reveal: (name: string) => Promise<void>
     copyPath: (name: string) => Promise<void>
+  }
+  /** The editor. All but `open` work only in a Studio window. */
+  studio: {
+    open: (name: string) => Promise<void>
+    load: () => Promise<StudioData>
+    save: (project: Project) => Promise<void>
+    strip: () => Promise<StripInfo>
+    /** The sound wave of one track, 20 values a second. */
+    peaks: (track: TrackName) => Promise<number[]>
+    export: (project: Project, size: ExportChoice) => Promise<FileOutcome>
+    cancelExport: () => Promise<void>
+    showExport: (how: 'play' | 'folder') => Promise<void>
+    onProgress: (listener: (done: number) => void) => () => void
   }
   /** Recordings that were interrupted before they were saved. */
   recovery: {
