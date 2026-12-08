@@ -12,8 +12,8 @@ In development. Version 1.0 is not released yet. Screen, window and region
 recording with sound and a camera bubble works on Windows. A window is
 recorded as the part of the screen it covers, so anything in front of it is
 recorded too. The "Light" quality makes smaller files at the same size on
-screens up to 1080p. The library, the editor and Linux support are still to
-come.
+screens up to 1080p. The library, the settings and crash recovery are ready.
+The editor and Linux support are still to come.
 
 ## Shortcuts
 

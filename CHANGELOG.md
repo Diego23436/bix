@@ -4,6 +4,21 @@ All notable changes to Bix are written here.
 
 ## [Unreleased]
 
+## [0.6.0]
+
+### Added
+
+- Library: your recordings with a picture, length, size and date, as a grid or
+  a list. Search, sort, play, rename, show in folder, copy the path and move to
+  the trash with a few seconds to undo.
+- Settings: recordings folder, start when you sign in, quality, countdown,
+  maximum length, devices, camera bubble, your own shortcuts and the theme.
+- A short welcome the first time: folder, microphone test and shortcut.
+- If Bix or the computer stops in the middle of a recording, Bix offers to
+  repair and save it at the next start.
+- A picture of the new video in the "Recording saved" message, and a system
+  notification when Bix is out of sight.
+
 ## [0.5.0]
 
 ### Added
