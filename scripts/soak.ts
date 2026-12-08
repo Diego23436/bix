@@ -362,6 +362,8 @@ try {
       }
     }
 
+    // No countdown, and Home stays where it is.
+    await page.evaluate(() => window.bix.settings.set({ countdown: 0, hideOnRecord: false }))
     limitBefore = await captureLimit(app, page)
     const sound = { enabled: withSound, gain: 1 }
     const clicked = Date.now()

@@ -1,15 +1,18 @@
-import { app, BrowserWindow, ipcMain, nativeTheme, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import type { IpcMainInvokeEvent } from 'electron'
 
 import type { CaptureSource, IpcChannel, IpcPayload, IpcResult, SourceKind } from '../../shared/ipc'
 import { IPC_CHANNELS, IPC_EVENTS } from '../../shared/ipc-channels'
 import type { RecordingService } from '../recording/service'
-import type { ThemeStore } from '../theme-store'
+import type { SettingsStore } from '../settings/store'
+import type { Desktop } from '../ui/desktop'
 import { createHandler } from './handler'
 
 type Dependencies = {
   isTrustedUrl: (url: string) => boolean
-  themeStore: ThemeStore
+  settings: SettingsStore
+  desktop: Desktop
+  start: (config: IpcPayload<'rec:start'>) => Promise<void>
   listSources: (kind: SourceKind) => Promise<CaptureSource[]>
   recording: RecordingService
   homeWindow: () => BrowserWindow | null
@@ -18,7 +21,9 @@ type Dependencies = {
 /** Connects every channel of the contract to its handler. */
 export function registerIpcHandlers({
   isTrustedUrl,
-  themeStore,
+  settings,
+  desktop,
+  start,
   listSources,
   recording,
   homeWindow,
@@ -52,7 +57,7 @@ export function registerIpcHandlers({
   const { controller } = recording
 
   handle(IPC_CHANNELS.recStart, async (config) => {
-    await controller.start(config)
+    await start(config)
     return undefined
   })
   handle(IPC_CHANNELS.recPause, async () => {
@@ -117,12 +122,39 @@ export function registerIpcHandlers({
 
   handle(IPC_CHANNELS.sourcesList, (kind) => listSources(kind))
 
-  handle(IPC_CHANNELS.themeGet, () => themeStore.read())
+  handle(IPC_CHANNELS.themeGet, () => settings.read().theme)
   handle(IPC_CHANNELS.themeSet, (theme) => {
-    // Chromium follows this value, so every page changes colour at once.
-    nativeTheme.themeSource = theme
-    themeStore.write(theme)
+    settings.update({ theme })
     return undefined
+  })
+
+  handle(IPC_CHANNELS.settingsGet, () => settings.read())
+  handle(IPC_CHANNELS.settingsSet, (patch) => settings.update(patch))
+
+  handle(IPC_CHANNELS.countdownFinish, (go) => {
+    desktop.countdown.finish(go)
+    return undefined
+  })
+  handle(IPC_CHANNELS.regionPick, (sourceId) => desktop.region.pick(sourceId))
+  handle(IPC_CHANNELS.regionDone, (rect) => {
+    desktop.region.done(rect)
+    return undefined
+  })
+  handle(IPC_CHANNELS.barSize, (size) => {
+    desktop.bar.setSize(size)
+    return undefined
+  })
+  handle(IPC_CHANNELS.bubbleMove, (by) => {
+    desktop.bubble.move(by)
+    return undefined
+  })
+  handle(IPC_CHANNELS.bubbleRelease, () => {
+    desktop.bubble.release()
+    return undefined
+  })
+  handle(IPC_CHANNELS.diskStatus, async () => {
+    const { freeBytes, level, minutes } = await desktop.disk()
+    return { freeBytes, level, minutes }
   })
 
   handle(IPC_CHANNELS.windowMinimize, (_payload, event) => {

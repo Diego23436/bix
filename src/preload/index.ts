@@ -44,6 +44,29 @@ const bridge: BixBridge = {
   sources: {
     list: (kind) => invoke(IPC_CHANNELS.sourcesList, kind),
   },
+  settings: {
+    get: () => invoke(IPC_CHANNELS.settingsGet),
+    set: (patch) => invoke(IPC_CHANNELS.settingsSet, patch),
+    onChange: (listener) => listen(IPC_EVENTS.settingsChanged, listener),
+  },
+  countdown: {
+    finish: (go) => invoke(IPC_CHANNELS.countdownFinish, go),
+  },
+  region: {
+    pick: (sourceId) => invoke(IPC_CHANNELS.regionPick, sourceId),
+    done: (rect) => invoke(IPC_CHANNELS.regionDone, rect),
+  },
+  bar: {
+    setSize: (size) => invoke(IPC_CHANNELS.barSize, size),
+    onAskCancel: (listener) => listen(IPC_EVENTS.barAskCancel, listener),
+  },
+  bubble: {
+    move: (dx, dy) => invoke(IPC_CHANNELS.bubbleMove, { dx, dy }),
+    release: () => invoke(IPC_CHANNELS.bubbleRelease),
+  },
+  system: {
+    disk: () => invoke(IPC_CHANNELS.diskStatus),
+  },
   theme: {
     get: () => invoke(IPC_CHANNELS.themeGet),
     set: (theme) => invoke(IPC_CHANNELS.themeSet, theme),

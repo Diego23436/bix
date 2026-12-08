@@ -11,7 +11,10 @@ import { installFakeBridge } from './bridge'
 vi.mock('../../src/renderer/audio/preview', () => ({
   watchLevel: () => new Promise(() => undefined),
 }))
-vi.mock('../../src/renderer/audio/devices', () => ({ watchMicrophones: () => () => undefined }))
+vi.mock('../../src/renderer/audio/devices', () => ({
+  watchMicrophones: () => () => undefined,
+  watchCameras: () => () => undefined,
+}))
 
 let bridge: ReturnType<typeof installFakeBridge>
 

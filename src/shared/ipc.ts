@@ -7,6 +7,7 @@ import { z } from 'zod'
 
 import { IPC_CHANNELS } from './ipc-channels'
 import { PHASES, PRESET_NAMES, STREAMS } from './recording'
+import { regionSchema, settingsPatch, settingsSchema } from './settings'
 import { THEME_PREFERENCES } from './theme'
 
 const nothing = z.undefined()
@@ -34,6 +35,8 @@ const soundSetting = z.object({ enabled: z.boolean(), gain: z.number().min(0).ma
 const recordingConfig = z.object({
   sourceId: z.string().regex(/^(screen|window):/),
   preset: z.enum(PRESET_NAMES),
+  /** Only this part of the screen. */
+  region: regionSchema.optional(),
   audio: z.object({
     system: soundSetting,
     mic: soundSetting.extend({ deviceId: z.string().optional() }),
@@ -54,6 +57,22 @@ const recordingState = z.object({
 
 const level = z.number().min(0).max(1)
 const levels = z.object({ mic: level, system: level })
+
+const diskStatus = z.object({
+  freeBytes: z.number().nonnegative(),
+  level: z.enum(['ok', 'low', 'full']),
+  minutes: z.number().nonnegative(),
+})
+
+export type DiskInfo = z.infer<typeof diskStatus>
+
+/** A rectangle drawn on the region overlay, in the page's own pixels. */
+const drawnRect = z.object({
+  x: z.number(),
+  y: z.number(),
+  width: z.number().positive(),
+  height: z.number().positive(),
+})
 
 /** What the recorder window reports after it has started. */
 export const recorderStarted = z.object({
@@ -93,6 +112,21 @@ export const ipcContract = {
   [IPC_CHANNELS.sourcesList]: { payload: sourceKind, result: z.array(captureSource) },
   [IPC_CHANNELS.themeGet]: { payload: nothing, result: theme },
   [IPC_CHANNELS.themeSet]: { payload: theme, result: nothing },
+  [IPC_CHANNELS.settingsGet]: { payload: nothing, result: settingsSchema },
+  [IPC_CHANNELS.settingsSet]: { payload: settingsPatch, result: settingsSchema },
+  [IPC_CHANNELS.countdownFinish]: { payload: z.boolean(), result: nothing },
+  [IPC_CHANNELS.regionPick]: {
+    payload: z.string().startsWith('screen:'),
+    result: regionSchema.nullable(),
+  },
+  [IPC_CHANNELS.regionDone]: { payload: drawnRect.nullable(), result: nothing },
+  [IPC_CHANNELS.barSize]: { payload: z.enum(['full', 'pill']), result: nothing },
+  [IPC_CHANNELS.bubbleMove]: {
+    payload: z.object({ dx: z.number().int(), dy: z.number().int() }),
+    result: nothing,
+  },
+  [IPC_CHANNELS.bubbleRelease]: { payload: nothing, result: nothing },
+  [IPC_CHANNELS.diskStatus]: { payload: nothing, result: diskStatus },
   [IPC_CHANNELS.windowMinimize]: { payload: nothing, result: nothing },
   [IPC_CHANNELS.windowToggleMaximize]: { payload: nothing, result: nothing },
   [IPC_CHANNELS.windowClose]: { payload: nothing, result: nothing },

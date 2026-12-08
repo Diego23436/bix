@@ -33,7 +33,19 @@ describe('preload', () => {
   it('exposes one object with only the typed calls', () => {
     expect(exposures).toBe(1)
     expect(name).toBe('bix')
-    expect(Object.keys(bridge)).toEqual(['app', 'recording', 'sources', 'theme', 'window'])
+    expect(Object.keys(bridge)).toEqual([
+      'app',
+      'recording',
+      'sources',
+      'settings',
+      'countdown',
+      'region',
+      'bar',
+      'bubble',
+      'system',
+      'theme',
+      'window',
+    ])
   })
 
   it('forwards calls to their channels', async () => {

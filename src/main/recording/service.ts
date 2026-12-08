@@ -14,9 +14,11 @@ import {
 } from 'electron'
 import type { BrowserWindow, Streams, WebFrameMain } from 'electron'
 
+import type { PictureArea } from '../../shared/area'
 import type { RecordingConfig, RecordingState } from '../../shared/ipc'
 import { loadNativeWindows } from '../capture/native-window'
 import type { NativeWindows } from '../capture/native-window'
+import { regionPicture } from '../capture/region'
 import { createFollower } from '../capture/window-follower'
 import type { Follower } from '../capture/window-follower'
 import { startSoundEncoder } from '../ffmpeg/run'
@@ -41,6 +43,7 @@ const RAISE_MS = 300
 export function createRecordingService(options: Options) {
   let active: { recorder: RecorderWindow; config: RecordingConfig } | null = null
   let follower: Follower | null = null
+  let fixed: PictureArea | null = null
   let blocker: number | null = null
   let native: NativeWindows | null = null
 
@@ -81,8 +84,21 @@ export function createRecordingService(options: Options) {
   const controller = createRecordingController({
     async createRecorder(config) {
       follower = await followWindow(config.sourceId)
+      fixed = null
+
+      if (config.region) {
+        const { displayId } = config.region
+        const display = screen.getAllDisplays().find((shown) => String(shown.id) === displayId)
+
+        if (!display) {
+          throw new Error('The screen of this region is not connected.')
+        }
+
+        fixed = regionPicture(config.region, display)
+      }
+
       const recorder = await createRecorderWindow({
-        picture: follower?.current() ?? null,
+        picture: follower?.current() ?? fixed,
         preloadPath: options.preloadPath,
         devServerUrl: options.devServerUrl,
         onGone: () => void controller.problem('The recorder stopped by itself.'),
@@ -121,6 +137,7 @@ export function createRecordingService(options: Options) {
 
         follower?.stop()
         follower = null
+        fixed = null
         active = null
         options.homeWindow()?.setContentProtection(false)
       },
@@ -141,7 +158,7 @@ export function createRecordingService(options: Options) {
 
     if (recording !== null) {
       // Asked again each time: the window may have moved to another screen.
-      const picture = follower?.current()
+      const picture = follower?.current() ?? fixed
       const video = sources.find((source) =>
         picture ? source.display_id === picture.displayId : source.id === recording.config.sourceId,
       )

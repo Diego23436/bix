@@ -3,6 +3,7 @@ import { vi } from 'vitest'
 
 import type { BixBridge } from '../../src/shared/bridge'
 import type { RecordingState } from '../../src/shared/ipc'
+import { DEFAULT_SETTINGS } from '../../src/shared/settings'
 
 export const idle: RecordingState = {
   phase: 'idle',
@@ -32,6 +33,29 @@ export function installFakeBridge() {
     },
     sources: {
       list: vi.fn<BixBridge['sources']['list']>(() => Promise.resolve([])),
+    },
+    settings: {
+      get: vi.fn<BixBridge['settings']['get']>(() => Promise.resolve(DEFAULT_SETTINGS)),
+      set: vi.fn<BixBridge['settings']['set']>(() => Promise.resolve(DEFAULT_SETTINGS)),
+      onChange: vi.fn<BixBridge['settings']['onChange']>(() => () => undefined),
+    },
+    countdown: { finish: vi.fn(() => Promise.resolve()) },
+    region: {
+      pick: vi.fn<BixBridge['region']['pick']>(() => Promise.resolve(null)),
+      done: vi.fn<BixBridge['region']['done']>(() => Promise.resolve()),
+    },
+    bar: {
+      setSize: vi.fn<BixBridge['bar']['setSize']>(() => Promise.resolve()),
+      onAskCancel: vi.fn<BixBridge['bar']['onAskCancel']>(() => () => undefined),
+    },
+    bubble: {
+      move: vi.fn<BixBridge['bubble']['move']>(() => Promise.resolve()),
+      release: vi.fn(() => Promise.resolve()),
+    },
+    system: {
+      disk: vi.fn<BixBridge['system']['disk']>(() =>
+        Promise.resolve({ freeBytes: 20e9, level: 'ok', minutes: 400 }),
+      ),
     },
     theme: {
       get: vi.fn<BixBridge['theme']['get']>(() => Promise.resolve('dark')),

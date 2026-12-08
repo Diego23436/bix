@@ -1,8 +1,5 @@
-/**
- * Audio and camera column. The camera is drawn as designed but switched off
- * until its ticket (T19) is built.
- */
-import { Mic, TriangleAlert, Video, Volume2 } from 'lucide-react'
+/** Audio and camera column. */
+import { Mic, TriangleAlert, Volume2 } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -13,20 +10,13 @@ import type { Microphone } from '../../audio/devices'
 import type { SoundSource } from '../../audio/mixer'
 import { ICON } from '../../ui/icon'
 import { LevelMeter } from '../../ui/level-meter'
-import { SegmentedControl } from '../../ui/segmented-control'
 import { Select } from '../../ui/select'
 import { Slider } from '../../ui/slider'
 import { Switch } from '../../ui/switch'
-import { Soon } from '../../ui/tooltip'
+import { CameraOptions } from './camera-options'
 import { useRecordSetup } from './setup-store'
 import { useMeters } from './use-meters'
 import type { Meter } from './use-meters'
-
-const BUBBLE_SIZES = [
-  { value: 's', label: 'S' },
-  { value: 'm', label: 'M' },
-  { value: 'l', label: 'L' },
-] as const
 
 const PROBLEMS = {
   silent: {
@@ -67,43 +57,7 @@ export function CaptureOptions({ phase }: { phase: Phase }): React.JSX.Element {
         />
         {meters.mic.problem && <Warning {...PROBLEMS[meters.mic.problem]} />}
       </section>
-      <section
-        aria-labelledby="camera-title"
-        className="flex flex-col gap-4 border-t border-border pt-4"
-      >
-        <h2 id="camera-title" className="m-0 text-caption text-muted">
-          Camera
-        </h2>
-        <div className="flex items-center gap-2">
-          <span className="text-muted">
-            <Video {...ICON} aria-hidden />
-          </span>
-          <Soon className="min-w-0 flex-1">
-            <Select
-              label="Camera device"
-              options={[{ value: 'default', label: 'Default camera' }]}
-              value="default"
-              disabled
-              className="w-full"
-            />
-          </Soon>
-          <Soon>
-            <Switch label="Camera" checked={false} disabled />
-          </Soon>
-        </div>
-        <div className="flex items-center justify-between gap-2 pl-6">
-          <span className="text-caption text-muted">Bubble size</span>
-          <Soon>
-            <SegmentedControl
-              label="Bubble size"
-              segments={BUBBLE_SIZES}
-              value="m"
-              onChange={() => undefined}
-              disabled
-            />
-          </Soon>
-        </div>
-      </section>
+      <CameraOptions />
     </aside>
   )
 }
