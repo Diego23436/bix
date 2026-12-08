@@ -192,6 +192,8 @@ export function createRecordingController(dependencies: ControllerDependencies) 
         clock.start()
         move('started')
         ticker = setInterval(() => {
+          // For the manifest, which is what is left after a crash.
+          session?.setElapsed(clock.elapsed())
           update({})
         }, TICK_MS)
       } catch (error) {
