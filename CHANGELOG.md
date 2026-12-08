@@ -4,6 +4,26 @@ All notable changes to Bix are written here.
 
 ## [Unreleased]
 
+## [0.5.0]
+
+### Added
+
+- Region mode: drag a rectangle on the screen, with fixed proportions and
+  arrow keys, and record only that part.
+- Camera bubble: round or square, three sizes, drag it anywhere. It is part of
+  the video.
+- Countdown of 3 or 5 seconds before a recording. Click it to start at once,
+  press Esc to cancel.
+- A small control bar while recording, with the time, pause, stop, microphone
+  and cancel. It is not in the video.
+- An icon next to the clock with a menu to start, pause, stop and open Bix.
+- Shortcuts that work in any app: Ctrl+Shift+R start or stop, P pause, M
+  microphone, C camera, X cancel.
+- Free disk space on the Record page. Bix does not start a recording on a full
+  disk, and stops and saves before the disk fills up.
+- Your choices are remembered: mode, source, sound, camera and quality.
+- Option to hide Bix while recording.
+
 ## [0.4.0]
 
 ### Added
