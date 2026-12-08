@@ -36,6 +36,19 @@ function run(program: string, args: string[], onOutput?: (text: string) => void)
   })
 }
 
+/** One picture of the video, small, for the library. */
+export async function grabFrame(file: string, atMs: number, output: string): Promise<void> {
+  const at = (atMs / 1000).toFixed(3)
+
+  await runFfmpeg(['-y', '-ss', at, '-i', file, '-frames:v', '1', '-vf', 'scale=480:-2', output])
+}
+
+export async function ffmpegVersion(): Promise<string> {
+  const output = ffmpegPath === null ? '' : await run(ffmpegPath, ['-version']).catch(() => '')
+
+  return /ffmpeg version ([\w.]+)/.exec(output)?.[1] ?? 'unknown'
+}
+
 /** `onTime` receives how far the output has got, in milliseconds. */
 export async function runFfmpeg(
   args: string[],
