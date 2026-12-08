@@ -4,6 +4,18 @@ All notable changes to Bix are written here.
 
 ## [Unreleased]
 
+## [0.8.0]
+
+### Added
+
+- Say a part again: Bix plays the 2 seconds before it, records your voice and
+  keeps every take, so you can switch back.
+- Import an audio file (MP3, WAV, M4A, OGG) in place of the voice.
+- Clean voice: noise reduction and an even loudness, with before and after.
+- Music under your video, quieter while you speak.
+- Titles and labels in four styles, and a blur box to hide private things.
+- Export as MP3, or as a GIF for parts of 30 seconds or less.
+
 ## [0.7.0]
 
 ### Added

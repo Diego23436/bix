@@ -13,8 +13,8 @@ recording with sound and a camera bubble works on Windows. A window is
 recorded as the part of the screen it covers, so anything in front of it is
 recorded too. The "Light" quality makes smaller files at the same size on
 screens up to 1080p. The library, the settings and crash recovery are ready.
-Bix Studio can cut a recording, set its sound and export a new MP4. More
-editor tools and Linux support are still to come.
+Bix Studio can cut a recording, replace or clean the voice, add music, text
+and blur, and export a new MP4, MP3 or GIF. Linux support is still to come.
 
 ## Shortcuts
 
