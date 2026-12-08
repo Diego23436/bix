@@ -97,11 +97,14 @@ export function createRecordingController(dependencies: ControllerDependencies) 
     clearTimeout(timer)
   }
 
-  /** Stops, then saves. `notice` says why, when the user did not ask. */
-  const save = async (notice: string | null): Promise<void> => {
+  /**
+   * Stops, then saves. `why` is given when the user did not ask, and `kept`
+   * says afterwards that nothing was lost.
+   */
+  const save = async (why: string | null, kept = 'What was recorded is saved.'): Promise<void> => {
     const active = session
 
-    if (active === null || !move('stop', { notice, progress: 0 })) {
+    if (active === null || !move('stop', { notice: why, progress: 0 })) {
       return
     }
 
@@ -126,6 +129,7 @@ export function createRecordingController(dependencies: ControllerDependencies) 
 
       savedPath = saved.path
       move('saved', {
+        notice: why === null ? null : `${why} ${kept}`,
         saved: { name: basename(saved.path), durationMs: saved.durationMs, bytes: saved.bytes },
       })
     } catch (error) {
@@ -136,6 +140,17 @@ export function createRecordingController(dependencies: ControllerDependencies) 
     } finally {
       release()
     }
+  }
+
+  const cancel = async (): Promise<void> => {
+    const active = session
+
+    if (!move('cancel')) {
+      return
+    }
+
+    release()
+    await active?.discard()
   }
 
   return {
@@ -203,20 +218,21 @@ export function createRecordingController(dependencies: ControllerDependencies) 
       }
     },
 
-    stop: (): Promise<void> => save(current.notice),
+    stop: (): Promise<void> => save(null),
 
     /** Something ended the recording. What was captured is still saved. */
     problem: (notice: string): Promise<void> => save(notice),
 
-    async cancel(): Promise<void> {
-      const active = session
+    cancel,
 
-      if (!move('cancel')) {
-        return
+    /** The computer is going to sleep. */
+    async sleep(): Promise<void> {
+      // Nothing was recorded yet, so there is nothing to keep.
+      if (current.phase === 'starting') {
+        await cancel()
+      } else {
+        await save('Recording stopped when the computer went to sleep.', 'It was saved.')
       }
-
-      release()
-      await active?.discard()
     },
 
     async setMicMuted(muted: boolean): Promise<void> {

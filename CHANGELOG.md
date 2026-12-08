@@ -23,6 +23,8 @@ All notable changes to Bix are written here.
 - Each sound is also kept on its own, lined up with the video, for the editor
   that comes later.
 - Recording is written to disk every second, so a crash does not lose it.
+- When the computer goes to sleep, for example when the lid is closed, Bix
+  stops and saves the recording and says so after the wake-up.
 - The computer stays awake while recording, and Bix leaves its own window out
   of the picture.
 - `npm run soak` runs a long recording test and writes a report.

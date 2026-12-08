@@ -286,7 +286,9 @@ describe('after recording', () => {
 
   it('says why a recording stopped by itself', async () => {
     await ready()
-    show({ phase: 'done', saved, notice: 'The screen or window you were recording is gone.' })
+    const notice = 'Recording stopped when the computer went to sleep. It was saved.'
+    show({ phase: 'done', saved, notice })
+    expect(screen.getByText(notice)).toBeTruthy()
 
     expect(screen.getByRole('dialog', { name: 'The recording stopped early' })).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'OK' }))
