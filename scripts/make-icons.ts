@@ -119,3 +119,6 @@ for (const [name, badge] of [
   writeFileSync(join(tray, `${name}.png`), icon(16, badge))
   writeFileSync(join(tray, `${name}@2x.png`), icon(32, badge))
 }
+
+// The installer and the program use this one.
+writeFileSync(join('build', 'icon.png'), icon(512))
