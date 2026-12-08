@@ -335,7 +335,7 @@ export function Timeline({ onFit }: { onFit: (zoom: number) => void }): React.JS
             aria-valuenow={Math.round(player.position() / 1000)}
             tabIndex={-1}
             onPointerDown={onRuler}
-            className="relative h-7 cursor-text border-b border-border"
+            className="relative h-7 cursor-text overflow-hidden border-b border-border"
           >
             {labels.map((ms) => (
               <span

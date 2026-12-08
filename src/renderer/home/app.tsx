@@ -55,9 +55,9 @@ export function App(): React.JSX.Element {
           active={page}
           onSelect={setPage}
           footer={
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
               <ThemeSwitch />
-              <span className="pr-1 text-caption text-muted tabular-nums">
+              <span className="pr-1 text-caption whitespace-nowrap text-muted tabular-nums">
                 {version && `v${version}`}
               </span>
             </div>
